@@ -27,6 +27,8 @@ const syntaxFallbacks = {
   meta: "--jj-muted",
   heading: "--jj-accent",
   link: "--jj-accent",
+  diffAddition: "--jj-added-ink",
+  diffDeletion: "--jj-removed-ink",
 } as const satisfies Readonly<Record<HighlightStyle, string>>;
 
 const labels = {

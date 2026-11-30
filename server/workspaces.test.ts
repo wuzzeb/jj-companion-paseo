@@ -98,6 +98,7 @@ test("Codex roots preserve config and agent roots and include the exact linked G
     cwd: workspace,
   });
   const request: PluginHookRequests["agent.create.before"] = {
+    workspaceId: "workspace",
     config: {
       provider: "codex",
       cwd: join(alias, "package"),
@@ -152,7 +153,7 @@ test("Codex roots support non-colocated and primary jj workspaces", async (t) =>
   await jj(repo, "workspace", "add", workspace);
   for (const cwd of [repo, workspace]) {
     const result = await configureCodexAgent({
-      request: { config: { provider: "codex", cwd } },
+      request: { workspaceId: null, config: { provider: "codex", cwd } },
       signal: new AbortController().signal,
       readWritableRoots: async () => [],
     });
@@ -166,7 +167,7 @@ test("Codex hook leaves other providers and ordinary Git repositories untouched"
   const { repo } = await fixture(t);
   await execFileAsync("git", ["init", repo]);
   for (const provider of ["codex", "claude"]) {
-    const request = { config: { provider, cwd: repo } };
+    const request = { workspaceId: null, config: { provider, cwd: repo } };
     assert.equal(
       await configureCodexAgent({
         request,
@@ -182,7 +183,7 @@ test("Codex hook propagates config failures instead of replacing existing roots"
   const { repo } = await repository(t);
   await assert.rejects(
     configureCodexAgent({
-      request: { config: { provider: "codex", cwd: repo } },
+      request: { workspaceId: null, config: { provider: "codex", cwd: repo } },
       signal: new AbortController().signal,
       readWritableRoots: async () => {
         throw new Error("config unavailable");
@@ -215,7 +216,11 @@ test("real Codex config/read preserves project cache roots without editing confi
   const configPath = join(repo, ".codex", "config.toml");
   const configText = `[sandbox_workspace_write]\nnetwork_access = true\nwritable_roots = [${JSON.stringify(cache)}]\n`;
   await writeFile(configPath, configText);
-  const request = { config: { provider: "codex", cwd: repo }, env: { CODEX_HOME: codexHome } };
+  const request = {
+    workspaceId: null,
+    config: { provider: "codex", cwd: repo },
+    env: { CODEX_HOME: codexHome },
+  };
   const result = await configureCodexAgent({ request, signal: new AbortController().signal });
   assert.deepEqual(result.config.providerOptions, {
     sandbox_workspace_write: { writable_roots: [cache, join(repo, ".jj"), join(repo, ".git")] },
@@ -298,7 +303,7 @@ for (const colocated of [true, false]) {
     assert.equal(await readFile(join(destination, "base.txt"), "utf8"), "committed\n");
     await assert.rejects(readFile(join(destination, ".git")), { code: "ENOENT" });
     const agent = await configureCodexAgent({
-      request: { config: { provider: "codex", cwd: destination } },
+      request: { workspaceId: "workspace", config: { provider: "codex", cwd: destination } },
       signal: workspaceOptions.signal,
       readWritableRoots: async () => [],
     });

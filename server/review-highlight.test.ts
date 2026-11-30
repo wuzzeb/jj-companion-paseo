@@ -40,6 +40,14 @@ test("uses each rename path to choose its language", async () => {
   assert.ok(view.rows[0].cells[1].spans.some((span) => span.token === "paseo-keyword"));
 });
 
+test("highlights added and removed lines inside a patch file", async () => {
+  const plain = patchToView("@@ -1 +1 @@\n--old\n++new\n");
+  const view = await highlightReview(plain, { oldPath: "example.patch", path: "example.patch" });
+  assert.deepEqual(content(view), content(plain));
+  assert.equal(view.rows[0].cells[0].spans[0].token, "paseo-diffDeletion");
+  assert.equal(view.rows[0].cells[1].spans[0].token, "paseo-diffAddition");
+});
+
 test("highlights additions and deletions without coloring alignment placeholders", async () => {
   for (const prefix of ["+", "-"]) {
     const plain = patchToView(

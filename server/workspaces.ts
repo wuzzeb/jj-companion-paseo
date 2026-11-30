@@ -291,6 +291,24 @@ async function reserveDirectory(
   throw new Error("Could not find an unused jj workspace name after 32 attempts.");
 }
 
+const workspaceMutations = new Map<string, Promise<void>>();
+
+// Concurrent workspace mutations can race while jj updates the shared Git packed refs.
+async function mutateWorkspace<T>(root: string, run: () => Promise<T>): Promise<T> {
+  const repository = await sharedRepositoryPath(root);
+  const result = (workspaceMutations.get(repository) ?? Promise.resolve()).then(run);
+  const tail = result.then(
+    () => {},
+    () => {},
+  );
+  workspaceMutations.set(repository, tail);
+  try {
+    return await result;
+  } finally {
+    if (workspaceMutations.get(repository) === tail) workspaceMutations.delete(repository);
+  }
+}
+
 export async function createWorkspace({
   request,
   signal,
@@ -354,61 +372,72 @@ export async function createWorkspace({
       .replace(/[^a-zA-Z0-9._-]+/g, "-")
       .replace(/^[.-]+|[.-]+$/g, "")
       .slice(0, 100) || "project";
-  const existingNames = new Set(
-    (
-      await jj(jjRoot, signal, "workspace", "list", "--ignore-working-copy", "-T", 'name ++ "\\n"')
-    ).split("\n"),
-  );
-  signal.throwIfAborted();
-  await mkdir(workspacesRoot, { recursive: true });
-  const root = await realpath(workspacesRoot);
-  const { name, directory } = await reserveDirectory(
-    root,
-    projectName,
-    existingNames,
-    generateName,
-  );
-  try {
-    await jj(
-      jjRoot,
-      signal,
-      "workspace",
-      "add",
-      "--name",
-      name,
-      ...(nonColocated ? ["--no-colocate"] : []),
-      ...(revision ? ["-r", revision] : []),
-      directory,
-    );
-  } catch (error) {
-    // Remove only our empty reservation. Leave partially created workspaces for inspection.
-    await rmdir(directory).catch((cleanupError: unknown) => {
-      if (!hasCode(cleanupError, "ENOENT") && !hasCode(cleanupError, "ENOTEMPTY")) {
-        console.error(`paseo-jj-companion could not release ${directory}`, cleanupError);
-      }
-    });
-    throw error;
-  }
-  try {
-    await writeMarker(
-      join(directory, ".jj", markerName),
-      JSON.stringify({ version: 1, name, directory, sourceDirectory: jjRoot }),
-      { flag: "wx", signal },
+  const { name, directory } = await mutateWorkspace(jjRoot, async () => {
+    const existingNames = new Set(
+      (
+        await jj(
+          jjRoot,
+          signal,
+          "workspace",
+          "list",
+          "--ignore-working-copy",
+          "-T",
+          'name ++ "\\n"',
+        )
+      ).split("\n"),
     );
     signal.throwIfAborted();
-  } catch (error) {
-    // This hook has not handed the directory to Paseo yet. A separate, bounded
-    // signal permits rollback even when the creation invocation was canceled.
+    await mkdir(workspacesRoot, { recursive: true });
+    const root = await realpath(workspacesRoot);
+    const { name, directory } = await reserveDirectory(
+      root,
+      projectName,
+      existingNames,
+      generateName,
+    );
     try {
-      await removeWorkspaceDirectory(directory, name, AbortSignal.timeout(4_000));
-    } catch (cleanupError) {
-      console.error(
-        `paseo-jj-companion failed to roll back ${directory}; inspect jj workspace ${name} and remove the directory manually.`,
-        cleanupError,
+      await jj(
+        jjRoot,
+        signal,
+        "workspace",
+        "add",
+        "--name",
+        name,
+        ...(nonColocated ? ["--no-colocate"] : []),
+        ...(revision ? ["-r", revision] : []),
+        directory,
       );
+    } catch (error) {
+      // Remove only our empty reservation. Leave partially created workspaces for inspection.
+      await rmdir(directory).catch((cleanupError: unknown) => {
+        if (!hasCode(cleanupError, "ENOENT") && !hasCode(cleanupError, "ENOTEMPTY")) {
+          console.error(`paseo-jj-companion could not release ${directory}`, cleanupError);
+        }
+      });
+      throw error;
     }
-    throw error;
-  }
+    try {
+      await writeMarker(
+        join(directory, ".jj", markerName),
+        JSON.stringify({ version: 1, name, directory, sourceDirectory: jjRoot }),
+        { flag: "wx", signal },
+      );
+      signal.throwIfAborted();
+    } catch (error) {
+      // This hook has not handed the directory to Paseo yet. A separate, bounded
+      // signal permits rollback even when the creation invocation was canceled.
+      try {
+        await removeWorkspaceDirectory(directory, name, AbortSignal.timeout(4_000));
+      } catch (cleanupError) {
+        console.error(
+          `paseo-jj-companion failed to roll back ${directory}; inspect jj workspace ${name} and remove the directory manually.`,
+          cleanupError,
+        );
+      }
+      throw error;
+    }
+    return { name, directory };
+  });
   await runWorktreeLifecycle({
     phase: "setup",
     directory,
@@ -510,7 +539,9 @@ async function archiveWorkspaceDirectory({
     sourceDirectory: ownership.sourceDirectory,
     signal,
   });
-  await removeWorkspaceDirectory(directory, ownership.name, signal);
+  await mutateWorkspace(directory, () =>
+    removeWorkspaceDirectory(directory, ownership.name, signal),
+  );
   console.info(`paseo-jj-companion removed ${directory}`);
 }
 

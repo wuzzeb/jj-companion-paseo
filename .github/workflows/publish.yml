@@ -1,12 +1,8 @@
 name: Publish to npm
 
 on:
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: Existing release tag to publish (e.g. v0.1.0)
-        required: true
-        type: string
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -16,20 +12,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  check-ref:
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Require dispatch on the release tag
-        env:
-          RELEASE_TAG: ${{ inputs.tag }}
-        run: |
-          if [[ "$GITHUB_REF_TYPE" != tag || "$GITHUB_REF_NAME" != "$RELEASE_TAG" ]]; then
-            echo 'Dispatch this workflow on the release tag, with the same tag input.' >&2
-            exit 1
-          fi
-
   checks:
-    needs: check-ref
     uses: ./.github/workflows/checks.yml
 
   publish:
@@ -41,7 +24,7 @@ jobs:
       contents: read
       id-token: write
     env:
-      RELEASE_TAG: ${{ inputs.tag }}
+      RELEASE_TAG: ${{ github.event.release.tag_name }}
     steps:
       - name: Check out the release tag
         uses: actions/checkout@v7

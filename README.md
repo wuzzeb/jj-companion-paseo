@@ -73,7 +73,7 @@ pnpm test
 ```
 
 - [Development notes](docs/usage.md#development-notes)
-- [Release guide](docs/releases.md)
+- [Release skill](.agents/skills/release-jj-companion/SKILL.md)
 - [Paseo API wishlist](docs/paseo-api-wishlist.md)
 
 ## License

@@ -1,6 +1,6 @@
 {
   "name": "paseo-jj-companion",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Jujutsu workspaces, change history, bookmark management, and diff review for Paseo.",
   "license": "Apache-2.0",
   "repository": {

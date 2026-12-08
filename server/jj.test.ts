@@ -55,13 +55,11 @@ test(
         );
       } catch (error) {
         // Reaping can remove the process after /proc opens the file but before it reads it.
-        if (
-          !(
-            error instanceof Error &&
-            "code" in error &&
-            (error.code === "ENOENT" || error.code === "ESRCH")
-          )
-        )
+        if (!(
+          error instanceof Error &&
+          "code" in error &&
+          (error.code === "ENOENT" || error.code === "ESRCH")
+        ))
           throw error;
       }
     } else {

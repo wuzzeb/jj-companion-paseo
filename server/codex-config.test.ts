@@ -99,13 +99,11 @@ test("cancelled config/read waits for the launcher and resistant descendants to 
       assert.match(await readFile(`/proc/${pid}/stat`, "utf8"), /\) Z /);
     } catch (error) {
       // Reaping can remove the process after /proc opens the file but before it reads it.
-      if (
-        !(
-          error instanceof Error &&
-          "code" in error &&
-          (error.code === "ENOENT" || error.code === "ESRCH")
-        )
-      )
+      if (!(
+        error instanceof Error &&
+        "code" in error &&
+        (error.code === "ENOENT" || error.code === "ESRCH")
+      ))
         throw error;
     }
   } else {

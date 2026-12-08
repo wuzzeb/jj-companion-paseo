@@ -1,8 +1,82 @@
 # Deferred Paseo plugin API improvements
 
 Originally recorded November 11, 2026; rechecked against the local Paseo 0.16.1 checkout on
-November 17. The three renderer/navigation requests below remain unavailable in the public SDK. Keep
-the JayJay renderer until a supported alternative is useful enough to replace it.
+November 17. Rechecked against Paseo 0.20.2 on December 8: file navigation is now supported;
+typography and parsed-diff rendering remain open. Keep the JayJay renderer until a supported
+alternative is useful enough to replace it.
+
+## Paseo 0.20 compatibility assessment (December 8, 2026)
+
+Inspected the local checkout at `v0.20.2`, comparing `v0.18.2` through `v0.20.2`.
+The plugin already develops against 0.18.2. No production API incompatibility was found in
+its RPCs, bookmark subscriptions, panel registration, New workspace item, or creation/archive
+hooks. This is source and SDK validation, **not a completed smoke test in a running 0.20 app**.
+No dependency or minimum-version change is required by the findings so far.
+
+Validation used the unchanged plugin with its pinned dependencies and a temporary source copy
+with all four direct Paseo packages set to 0.20.2:
+
+- Both existing 0.18.2 typechecks pass.
+- The 0.20.2 client typecheck passes unchanged. Server typechecking reports only the archive
+  test fixture's missing `PluginHookWorkspace.untrusted` field. Adding `untrusted: false` to
+  that fixture in the temporary copy makes both typechecks pass. The host supplies the field;
+  our production code does not construct that snapshot. Include this fixture update when
+  upgrading SDK pins.
+- The test runner reports 11 passing files and two failing files (`bookmarks.test.ts` and
+  `workspaces.test.ts`) with both SDK versions. Direct execution of the workspace tests exposes
+  missing fixture files/directories in newly created jj workspaces. These failures also occur
+  with the current SDK and jj 0.48.0; their cause needs separate investigation before claiming
+  a green compatibility test suite. The temporary install also resolved newer allowed versions
+  of some non-Paseo development dependencies, so it is not a perfectly isolated SDK comparison.
+
+### Runtime behavior to verify
+
+- Paseo 0.19 adds a one-time plugin execution approval per host. A plugin awaiting approval
+  should not be diagnosed as an SDK failure.
+- Paseo 0.19 requires Node 22.16 or later for the CLI/daemon; our package still declares
+  Node >=22.12 for its own code. An upstream host requirement does not by itself require
+  increasing our package engine.
+- Creation hooks still run before local/worktree dispatch. Our hook rewrites jj isolation
+  requests to a directory source, so Paseo's 0.20 remote-default-branch fallback for built-in
+  Git worktrees does not automatically apply to us. We retain our explicit Git-ref/jj-bookmark
+  selection and default jj-parent semantics.
+- Native worktree-manager adoption still verifies a shared Git common directory and an
+  attached branch on creation. It cannot replace our directory-source integration for jj-only
+  repositories or ordinary detached jj workspaces.
+- The 0.19 dirty-worktree retention behavior belongs to Paseo's worktree removal path.
+  Our directory-source archive hook still performs its own cleanup. Do not assume that
+  upstream's dirty-worktree confirmation or archive Undo protects/restores those directories.
+  This remains a lifecycle limitation, rather than a newly introduced SDK break.
+- The 0.20 popover canvas change does not affect our current UI: it uses modals and a Combobox,
+  not a custom plugin popover contribution. Parameterless workspace panels remain supported;
+  Paseo now places them in the main New Tab group and contains panel rendering failures.
+
+Before declaring runtime compatibility, exercise panel/Command Center opening, jj-only and
+colocated Local/isolation creation, explicit base selection, Codex writable roots, bookmark
+operation subscriptions/reconnects, and archive cleanup on a disposable workspace.
+
+### Relevant API additions
+
+| API | Possible use here | Version / constraints |
+| --- | --- | --- |
+| Workspace layout and built-in `paseo/file` target | Open a working-copy file beside jj review | 0.19; resolves the earlier file-navigation API gap. `useWorkspaceLayout(workspaceId).open({ panelId: "paseo/file", params: { path } }, { placement: { type: "beside" } })`. Paths may be workspace-relative or absolute; preserve the revision/rename/deletion eligibility checks below. |
+| `params` schemas, `identity`, `revision` | Separate pinned comparisons into tabs, or retarget an existing review | 0.20; flat string/number/undefined params. These are caller inputs; do not treat them as panel-owned state. |
+| `tab.state`, `tab.setTitle`, panel `minWidth` | Restore review selection, label comparisons, keep Explorer review usable | Layout/tab ID requires 0.19; dynamic titles and minimum width arrive in 0.20. Persist serializable selections rather than transient server comparison handles. |
+| Actions, keybindings, scoped handlers, shortcut badges | Open review and navigate changes/files using configurable shortcuts | 0.20; scope single-key navigation to the mounted review. |
+| `requirements.app` | Declare a separate app minimum when adopting client APIs | 0.19; choose app/daemon minimums deliberately instead of unnecessarily requiring a newer daemon for a client-only feature. |
+| `AgentChat`, `HtmlFrame`, composer pills, `openScreen` | Optional future agent-assisted review or composer integration | 0.20; no immediate migration needed for the current review interface. |
+
+The most useful next feature is opening a live file from review, followed by scoped keyboard
+shortcuts. Parameterized comparison tabs need a separate UX decision. `PluginTheme` still contains
+only colors, and `client/ui` still exports no parsed-diff renderer: retain JayJay and keep the
+font-size and renderer requests open. Opening `paseo/commit-diff` is supported but does not accept
+our plugin-supplied parsed jj comparison.
+
+Evidence in the local checkout: `CHANGELOG.md`, `packages/plugin/src/client/{contracts.ts,
+workspace-layout.tsx,actions.ts,ui.ts}`, `packages/plugin/src/{contracts.ts,server/lifecycle.ts}`,
+`public-docs/plugins/reference.md` (Workspace layout and built-in panel targets),
+`packages/server/src/server/{session.ts,workspace-archive-service.ts,plugins/lifecycle/index.ts}`,
+and `packages/server/src/utils/worktree.ts` (`adoptPluginWorktree`).
 
 ## Paseo 0.18 assessment
 
@@ -63,7 +137,7 @@ and `public-docs/plugins/{reference.md,hooks.md}` inside the ignored `paseo/` ch
 
 | Request                                       | Smallest useful Paseo extension                                                     | Assessment                                                                  |
 | --------------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Open the working-copy file from a diff        | A client navigation action for a normal file tab                                    | Small, focused API addition                                                 |
+| Open the working-copy file from a diff        | Workspace layout `paseo/file` target                                                | Available since 0.19; see 0.20 assessment above                               |
 | Respect the configured monospace size         | Explicit typography CSS variables, or typed appearance values in the SDK            | Small, focused API addition                                                 |
 | Use Paseo's diff renderer inside jj Companion | A host-rendered component accepting plugin-supplied parsed diff data                | Moderate SDK integration; no fundamental renderer rewrite appears necessary |
 | Match JayJay's context expansion experience   | A context-data contract and gap-expansion controls, or an external Show all control | Additional work; not provided just by exporting the renderer                |
@@ -73,6 +147,9 @@ arbitrary Git commit diff tab is a different feature and would not replace our e
 our jj comparison semantics.
 
 ## 1. Open a working-copy file in a normal Paseo tab
+
+Available since 0.19 through the workspace layout API; the proposal below records the original
+request and still-relevant jj eligibility checks.
 
 Desired behavior: an icon beside the diff's context controls opens the current file in Paseo's
 ordinary file viewer/editor, preserving the jj Companion tab.

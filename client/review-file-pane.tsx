@@ -1,7 +1,13 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useRpc } from "@getpaseo/plugin/client";
-import { reviewFileRpc, type ReviewFile, type ReviewSnapshot } from "../shared/review.js";
+import { useRpc, useWorkspaceLayout } from "@getpaseo/plugin/client";
+import { useToast } from "@getpaseo/plugin/client/ui";
+import {
+  reviewFileRpc,
+  reviewWorkingFileRpc,
+  type ReviewFile,
+  type ReviewSnapshot,
+} from "../shared/review.js";
 import { collapseContext } from "./review-context.js";
 import { inlineDiff } from "./review-layout.js";
 import { IconButton } from "./icon-button.js";
@@ -25,6 +31,23 @@ export function FilePane({
   readonly onToggleLayout: () => void;
 }) {
   const read = useRpc(reviewFileRpc);
+  const workingFile = useRpc(reviewWorkingFileRpc);
+  const layout = useWorkspaceLayout(workspaceId);
+  const toast = useToast();
+  const [opening, setOpening] = useState(false);
+  const openFile = async () => {
+    setOpening(true);
+    try {
+      const path = await workingFile({ workspaceId, repository, snapshot, path: file.path });
+      if (!path)
+        throw new Error("This file is no longer in the current working copy. Refresh the review.");
+      layout.open({ panelId: "paseo/file", params: { path } }, { placement: { type: "beside" } });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not open the file.");
+    } finally {
+      setOpening(false);
+    }
+  };
   const [showAll, setShowAll] = useState(false);
   const query = useQuery({
     queryKey: ["jj-review-file", hostId, workspaceId, repository, snapshot, file.path],
@@ -61,6 +84,15 @@ export function FilePane({
             title={showAll ? "Collapse unchanged context" : "Show all context"}
             pressed={showAll}
             onClick={() => setShowAll(!showAll)}
+          />
+        ) : null}
+        {query.data?.workingFile ? (
+          <IconButton
+            icon="FileText"
+            label="View full file"
+            title="View full file in the current working copy"
+            busy={opening}
+            onClick={() => void openFile()}
           />
         ) : null}
         <IconButton

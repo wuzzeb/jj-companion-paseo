@@ -68,6 +68,12 @@ line numbers, and stay within one column in side-by-side mode. Code uses Paseo's
 monospace/terminal font, including live preference changes; interface labels keep the interface
 font.
 
+**View full file** (the file icon beside the diff controls) opens the current working-copy file in a
+Paseo pane beside review. It is available when the comparison ends at the working-copy change and
+the file still exists. Historical comparisons and deletions have no file button. The viewer shows
+live disk contents, which may be newer than the pinned diff. If another tool moves the working copy
+to a different change, refresh review before opening the file.
+
 Use the tree/list icon above the changed files to switch between full paths and a collapsible
 directory tree. The choice is saved with the review tab. Tree folders start expanded; file status,
 selection, and rename tooltips are available in both views.
@@ -134,10 +140,10 @@ workspace that shares the checkout's parents, or **New from main** (or another l
 bookmark) to start at a bookmark. The picker lists bookmarks with a single target. New workspaces
 from this picker have no `.git` entry.
 
-For a colocated jj project, use Paseo's built-in **Local** and **New worktree** controls.
-**Local** opens the selected directory. **New worktree** creates a jj workspace at the selected
-Git base. Colocation follows jj's `git.colocate` setting. Use **Open jj review** to review changes
-in either layout. Paseo's built-in Git Changes panel needs a Git checkout.
+For a colocated jj project, use Paseo's built-in **Local** and **New worktree** controls. **Local**
+opens the selected directory. **New worktree** creates a jj workspace at the selected Git base.
+Colocation follows jj's `git.colocate` setting. Use **Open jj review** to review changes in either
+layout. Paseo's built-in Git Changes panel needs a Git checkout.
 
 Each workspace lives at:
 
@@ -153,8 +159,8 @@ Paseo project membership and any working subdirectory are preserved. Existing wo
 names and can still be archived normally.
 
 New jj workspaces without a base share the source workspace's parent revision(s), just like plain
-`jj workspace add`. **Local** uses the existing working copy, including its uncommitted changes,
-and skips the plugin's setup commands.
+`jj workspace add`. **Local** uses the existing working copy, including its uncommitted changes, and
+skips the plugin's setup commands.
 
 In Paseo's Worktree mode, the base picker lists Git branches for colocated projects. The plugin
 resolves the selected `refName` (or CLI `baseBranch`) to a commit in the backing Git store and
@@ -165,18 +171,18 @@ does not fetch. A missing base fails creation instead of falling back to another
 The CLI can request the same workspace creation hook from a non-colocated checkout with
 `paseo workspace create --isolation worktree --path .`. CLI requests use jj's colocation defaults.
 
-Selecting a base creates a new jj workspace on that commit and leaves existing Git branches and
-jj bookmarks in place. The built-in base picker is limited to Git refs. The plugin picker uses jj
+Selecting a base creates a new jj workspace on that commit and leaves existing Git branches and jj
+bookmarks in place. The built-in base picker is limited to Git refs. The plugin picker uses jj
 bookmarks. Git branch and pull request checkout requests remain unsupported.
 
 ## Setup, teardown, and cleanup
 
 The plugin creates the jj workspace in `workspace.create.before`, runs setup, then hands the
-resulting directory to Paseo. Paseo 0.17's worktree manager API requires an attached Git branch in
-a worktree from the source repository. The directory hook supports jj's non-colocated workspaces
-and its normal detached HEAD in colocated workspaces. Use `worktree.setup` to copy local files
-into a jj workspace. Paseo runs `.worktreeinclude` copying and its `worktree.create.after` hook
-only during its Git worktree creation flow.
+resulting directory to Paseo. Paseo 0.17's worktree manager API requires an attached Git branch in a
+worktree from the source repository. The directory hook supports jj's non-colocated workspaces and
+its normal detached HEAD in colocated workspaces. Use `worktree.setup` to copy local files into a jj
+workspace. Paseo runs `.worktreeinclude` copying and its `worktree.create.after` hook only during
+its Git worktree creation flow.
 
 Configure repository lifecycle commands in `paseo.json`:
 
@@ -243,8 +249,8 @@ and PR workflows retain the limitations of jj's detached Git HEAD.
 For Codex agents opened in a jj workspace, the `agent.create.before` hook adds the shared `.jj`
 directory, the common Git directory, and the exact Git worktree directory to
 `sandbox_workspace_write.writable_roots`. Codex protects a `.git` pointer's destination even when
-its parent is writable, so the exact worktree directory is necessary. A non-colocated workspace
-also receives access to a shared Git store when that store lives outside `.jj`.
+its parent is writable, so the exact worktree directory is necessary. A non-colocated workspace also
+receives access to a shared Git store when that store lives outside `.jj`.
 
 Writable-root arrays replace each other in Codex. To preserve configured roots such as pnpm caches,
 the hook first reads Codex's effective user/project configuration through a short-lived

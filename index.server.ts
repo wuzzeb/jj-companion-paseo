@@ -1,6 +1,6 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { createReviews } from "./server/review.js";
-import { reviewOpenRpc, reviewFileRpc } from "./shared/review.js";
+import { reviewOpenRpc, reviewFileRpc, reviewWorkingFileRpc } from "./shared/review.js";
 import { repositoriesRpc } from "./shared/repositories.js";
 import { listRepositories } from "./server/repository.js";
 import {
@@ -24,6 +24,7 @@ export default function contribute(server: PluginServerContext) {
   const reviews = createReviews();
   server.handle(reviewOpenRpc, reviews.open);
   server.handle(reviewFileRpc, reviews.file);
+  server.handle(reviewWorkingFileRpc, reviews.workingFile);
   server.handle(repositoriesRpc, async ({ workspaceId }, { paseo }) => {
     const workspace = await paseo.workspaces.ref(workspaceId).refresh();
     if (!workspace) throw new Error("Workspace is unavailable.");

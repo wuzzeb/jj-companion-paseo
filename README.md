@@ -10,8 +10,8 @@ Jujutsu workspaces, change history, bookmarks, and diff review for Paseo.
   syntax highlighting and expandable context.
 - **Change graph:** browse history, descriptions, bookmarks, workspace labels, and conflicts.
 - **Bookmarks:** create, tug, track, fetch, and push from the review tab.
-- **Isolated workspaces:** create jj workspaces with or without Git colocation, with
-  optional setup and teardown scripts.
+- **Isolated workspaces:** create jj workspaces with or without Git colocation, with optional setup
+  and teardown scripts.
 - **Repository switching:** review separate jj repositories in immediate child directories.
 - **Persistent layout:** resizable columns, tree/list file views, and saved tab selections.
 - **Codex integration:** preserve configured writable roots and add the shared jj/Git paths.
@@ -20,7 +20,7 @@ The review interface works on desktop and web; native mobile diff review is not 
 
 ## Requirements
 
-- Paseo **0.17.1+**, with `pluginsEnabled: true` in its config.
+- Paseo **0.19.0+**, with `pluginsEnabled: true` in its config.
 - **jj 0.46.0+** and **Git 2.42+** on the daemon's PATH for normal use.
 - A jj repository, colocated or non-colocated.
 

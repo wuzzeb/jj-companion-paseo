@@ -2,8 +2,8 @@ allowBuilds:
   esbuild: true
 autoInstallPeers: false
 minimumReleaseAgeExclude:
-  - "@getpaseo/client@0.18.2"
-  - "@getpaseo/highlight@0.18.2"
-  - "@getpaseo/plugin@0.18.2"
-  - "@getpaseo/protocol@0.18.2"
-  - "@getpaseo/relay@0.18.2"
+  - "@getpaseo/client@0.19.3"
+  - "@getpaseo/highlight@0.19.3"
+  - "@getpaseo/plugin@0.19.3"
+  - "@getpaseo/protocol@0.19.3"
+  - "@getpaseo/relay@0.19.3"

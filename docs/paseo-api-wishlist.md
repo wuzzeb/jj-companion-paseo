@@ -5,6 +5,16 @@ November 17. Rechecked against Paseo 0.20.2 on December 8: file navigation is no
 typography and parsed-diff rendering remain open. Keep the JayJay renderer until a supported
 alternative is useful enough to replace it.
 
+## Adopted: working-copy file navigation
+
+The review header now offers **View full file** beside the context and diff-layout controls.
+It uses the 0.19 workspace layout API to open `paseo/file` beside review. The plugin now pins
+SDK 0.19.3 and requires daemon and app 0.19.0 or later. Server validation restricts navigation
+to a file in the pinned comparison whose destination is the pinned working-copy commit, with
+a single change or contiguous linear range for revision-set comparisons. The current workspace
+must still edit that same change, and the destination file must exist. Clicking repeats these
+checks; the opened file shows live disk contents. Historical/deleted files have no button.
+
 ## Paseo 0.20 compatibility assessment (December 8, 2026)
 
 Inspected the local checkout at `v0.20.2`, comparing `v0.18.2` through `v0.20.2`.

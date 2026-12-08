@@ -1,9 +1,11 @@
-import { realpath } from "node:fs/promises";
+import { realpath, stat } from "node:fs/promises";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { RpcInput } from "@getpaseo/plugin";
 import type { PluginHandlerContext } from "@getpaseo/plugin/server";
 import { z } from "zod";
 import {
   reviewFileRpc,
+  reviewWorkingFileRpc,
   reviewFileSchema,
   reviewOpenRpc,
   reviewSnapshotSchema,
@@ -135,6 +137,71 @@ export async function openReview(
   return { snapshot, files: await changedFiles(root, snapshot, signal) };
 }
 
+// Resolve against the pinned operation first, then verify that the workspace still
+// edits the same change. Ordinary edits may rewrite its commit without moving @.
+export async function workingReviewFile(
+  root: string,
+  input: Pick<RpcInput<typeof reviewFileRpc>, "snapshot" | "path">,
+  signal?: AbortSignal,
+): Promise<string | null> {
+  const snapshot = reviewSnapshotSchema.parse(input.snapshot);
+  if ((await realpath(root)) !== snapshot.root)
+    throw new Error("The repository changed. Refresh the review.");
+  const file = (await changedFiles(root, snapshot, signal)).find(
+    (file) => file.path === input.path,
+  );
+  if (!file || file.status === "D") return null;
+  const comparison = snapshot.comparison;
+  let tip: string;
+  if (comparison.kind === "endpoints") tip = comparison.to;
+  else {
+    const nodes = z
+      .array(nodeSchema)
+      .parse(
+        jsonLines(
+          await runJj(
+            root,
+            ["log", "--no-graph", "-r", comparison.revisions.join(" | "), "-T", revisionTemplate],
+            { operation: snapshot.operation, signal },
+          ),
+        ),
+      );
+    if (!nodes.length) return null;
+    if (nodes.length > 1) {
+      const range = linearRange(nodes, nodes[0].commitId, nodes.at(-1)!.commitId);
+      if (!range || range.length !== nodes.length) return null;
+    }
+    tip = nodes[0].commitId;
+  }
+  const pinned = (
+    await runJj(root, ["log", "--no-graph", "-r", "@", "-T", 'commit_id ++ " " ++ change_id'], {
+      operation: snapshot.operation,
+      signal,
+    })
+  )
+    .trim()
+    .split(" ");
+  if (tip !== pinned[0]) return null;
+  const current = (
+    await runJj(root, ["log", "--no-graph", "-r", "@", "-T", "change_id"], { signal })
+  ).trim();
+  if (current !== pinned[1]) return null;
+  const path = resolve(root, file.path);
+  const child = relative(root, path);
+  if (!child || isAbsolute(child) || child === ".." || child.startsWith(`..${sep}`)) return null;
+  try {
+    return (await stat(path)).isFile() ? path : null;
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      "code" in error &&
+      (error.code === "ENOENT" || error.code === "ENOTDIR")
+    )
+      return null;
+    throw error;
+  }
+}
+
 export async function readReviewFile(
   root: string,
   input: Pick<RpcInput<typeof reviewFileRpc>, "snapshot" | "path">,
@@ -161,6 +228,7 @@ export async function readReviewFile(
   const view = await highlightReview(patchToView(patch), file, signal);
   return {
     view,
+    workingFile: await workingReviewFile(root, input, signal),
     notice: /^(?:Binary files |Binary file )/m.test(patch)
       ? "Binary file contents are not displayed."
       : view.rows.length === 0
@@ -197,6 +265,11 @@ export function createReviews() {
     file(input: RpcInput<typeof reviewFileRpc>, context: PluginHandlerContext) {
       return run(async () =>
         readReviewFile(await repository(input, context), input, lifetime.signal),
+      );
+    },
+    workingFile(input: RpcInput<typeof reviewWorkingFileRpc>, context: PluginHandlerContext) {
+      return run(async () =>
+        workingReviewFile(await repository(input, context), input, lifetime.signal),
       );
     },
     async dispose() {

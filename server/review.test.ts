@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, realpath, rename, rm, unlink, writeFile } from "node:fs
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test, type TestContext } from "node:test";
-import { openReview, readReviewFile } from "./review.js";
+import { openReview, readReviewFile, workingReviewFile } from "./review.js";
 import { runJj } from "./jj.js";
 import { patchToView } from "./review-patch.js";
 import { collapseContext } from "../client/review-context.js";
@@ -309,4 +309,62 @@ test("single-change details stay with the pinned diff, while comparisons have no
     (await openReview(root, { kind: "endpoints", from: "main", to: "@" })).snapshot.change,
     null,
   );
+});
+
+test("live-file navigation validates pinned tips, paths, renames, deletions, and moved workspaces", async (t) => {
+  const { root } = await fixture(t);
+  const path = "full file 'quoted'.txt";
+  await writeFile(join(root, path), "new file\n");
+  await rename(join(root, "rename.txt"), join(root, "renamed.txt"));
+  await unlink(join(root, "deleted.txt"));
+  const review = await openReview(root);
+  const input = { snapshot: review.snapshot, path };
+  assert.equal(await workingReviewFile(root, input), join(root, path));
+  assert.equal(
+    await workingReviewFile(root, { ...input, path: "renamed.txt" }),
+    join(root, "renamed.txt"),
+  );
+  assert.equal(await workingReviewFile(root, { ...input, path: "deleted.txt" }), null);
+  assert.equal(await workingReviewFile(root, { ...input, path: "../outside.txt" }), null);
+  assert.equal(await workingReviewFile(root, { ...input, path: "not-in-review.txt" }), null);
+  const single = await openReview(root, { kind: "change", revision: "@" });
+  assert.equal(
+    await workingReviewFile(root, { snapshot: single.snapshot, path }),
+    join(root, path),
+  );
+  const range = await openReview(root, { kind: "revisions", revset: "main::@" });
+  assert.equal(await workingReviewFile(root, { snapshot: range.snapshot, path }), join(root, path));
+  const history = await openReview(root, { kind: "change", revision: "main" });
+  assert.equal(
+    await workingReviewFile(root, { snapshot: history.snapshot, path: "sample.txt" }),
+    null,
+  );
+  await writeFile(join(root, path), "newer live contents\n");
+  await jj(root, "util", "snapshot");
+  assert.equal(
+    await workingReviewFile(root, input),
+    join(root, path),
+    "edits to the same change remain live",
+  );
+  await unlink(join(root, path));
+  assert.equal(await workingReviewFile(root, input), null);
+  await writeFile(join(root, path), "restored\n");
+  await jj(root, "new", "-m", "moved working copy");
+  assert.equal(
+    await workingReviewFile(root, input),
+    null,
+    "click-time validation rejects a moved @",
+  );
+});
+
+test("live-file navigation uses the selected nested repository root", async (t) => {
+  const { root } = await fixture(t);
+  const nested = join(root, "nested repo");
+  await mkdir(nested);
+  await jj(nested, "git", "init", "--no-colocate");
+  await writeFile(join(nested, "nested file.txt"), "nested contents\n");
+  const review = await openReview(nested, { kind: "change", revision: "@" });
+  const input = { snapshot: review.snapshot, path: "nested file.txt" };
+  assert.equal(await workingReviewFile(nested, input), join(nested, "nested file.txt"));
+  await assert.rejects(workingReviewFile(root, input), /repository changed/);
 });

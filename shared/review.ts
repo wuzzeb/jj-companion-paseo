@@ -118,13 +118,27 @@ export const reviewOpenRpc = defineRpc({
     .object({ snapshot: reviewSnapshotSchema, files: z.array(reviewFileSchema).readonly() })
     .readonly(),
 });
+const reviewFileInput = z.object({
+  workspaceId: z.string().min(1),
+  ...repositoryInput,
+  snapshot: reviewSnapshotSchema,
+  path: z.string().min(1),
+});
+
 export const reviewFileRpc = defineRpc({
   name: "review.file",
-  input: z.object({
-    workspaceId: z.string().min(1),
-    ...repositoryInput,
-    snapshot: reviewSnapshotSchema,
-    path: z.string().min(1),
-  }),
-  output: z.object({ view: diffViewSchema, notice: z.string().nullable() }).readonly(),
+  input: reviewFileInput,
+  output: z
+    .object({
+      view: diffViewSchema,
+      notice: z.string().nullable(),
+      workingFile: z.string().nullable(),
+    })
+    .readonly(),
+});
+
+export const reviewWorkingFileRpc = defineRpc({
+  name: "review.working-file",
+  input: reviewFileInput,
+  output: z.string().nullable(),
 });

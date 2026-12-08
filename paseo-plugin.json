@@ -4,7 +4,8 @@
   "description": "Jujutsu workspaces, change history, bookmark management, and side-by-side diff review for Paseo.",
   "media": ["assets/review.png"],
   "requirements": {
-    "paseo": ">=0.17.1"
+    "paseo": ">=0.19.0",
+    "app": ">=0.19.0"
   },
   "build": [
     [

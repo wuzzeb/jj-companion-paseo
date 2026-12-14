@@ -2,8 +2,9 @@
 
 Originally recorded November 11, 2026; rechecked against the local Paseo 0.16.1 checkout on
 November 17. Rechecked against Paseo 0.20.2 on December 8: file navigation is now supported;
-typography and parsed-diff rendering remain open. Keep the JayJay renderer until a supported
-alternative is useful enough to replace it.
+typography and parsed-diff rendering remain open. Rechecked against Paseo 0.21.3 on December 14:
+`tab.setTitle` and actions/keybindings are now adopted (below). Keep the JayJay renderer until a
+supported alternative is useful enough to replace it.
 
 ## Adopted: working-copy file navigation
 
@@ -71,13 +72,13 @@ operation subscriptions/reconnects, and archive cleanup on a disposable workspac
 | --- | --- | --- |
 | Workspace layout and built-in `paseo/file` target | Open a working-copy file beside jj review | 0.19; resolves the earlier file-navigation API gap. `useWorkspaceLayout(workspaceId).open({ panelId: "paseo/file", params: { path } }, { placement: { type: "beside" } })`. Paths may be workspace-relative or absolute; preserve the revision/rename/deletion eligibility checks below. |
 | `params` schemas, `identity`, `revision` | Separate pinned comparisons into tabs, or retarget an existing review | 0.20; flat string/number/undefined params. These are caller inputs; do not treat them as panel-owned state. |
-| `tab.state`, `tab.setTitle`, panel `minWidth` | Restore review selection, label comparisons, keep Explorer review usable | Layout/tab ID requires 0.19; dynamic titles and minimum width arrive in 0.20. Persist serializable selections rather than transient server comparison handles. |
-| Actions, keybindings, scoped handlers, shortcut badges | Open review and navigate changes/files using configurable shortcuts | 0.20; scope single-key navigation to the mounted review. |
+| `tab.state`, `tab.setTitle`, panel `minWidth` | Restore review selection, label comparisons, keep Explorer review usable | **Adopted** `tab.state` (selection) and `tab.setTitle` (label the reviewed change/range). Layout/tab ID requires 0.19; dynamic titles arrive in 0.20. Panel `minWidth` stays open: the review is a workspace panel, not an Explorer panel. |
+| Actions, keybindings, scoped handlers, shortcut badges | Open review and navigate changes/files using configurable shortcuts | **Adopted** in 0.21.3: an `Open jj review` workspace action plus `j`/`k` change and `n`/`p` file navigation, each handler scoped to the mounted review. |
 | `requirements.app` | Declare a separate app minimum when adopting client APIs | 0.19; choose app/daemon minimums deliberately instead of unnecessarily requiring a newer daemon for a client-only feature. |
 | `AgentChat`, `HtmlFrame`, composer pills, `openScreen` | Optional future agent-assisted review or composer integration | 0.20; no immediate migration needed for the current review interface. |
 
-The most useful next feature is opening a live file from review, followed by scoped keyboard
-shortcuts. Parameterized comparison tabs need a separate UX decision. `PluginTheme` still contains
+Opening a live file from review and scoped keyboard shortcuts are now adopted. Parameterized
+comparison tabs still need a separate UX decision. `PluginTheme` still contains
 only colors, and `client/ui` still exports no parsed-diff renderer: retain JayJay and keep the
 font-size and renderer requests open. Opening `paseo/commit-diff` is supported but does not accept
 our plugin-supplied parsed jj comparison.

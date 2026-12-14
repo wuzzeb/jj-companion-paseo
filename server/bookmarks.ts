@@ -174,8 +174,12 @@ export async function runBookmarkAction(
         : id,
     ),
   );
-  const mutate = (args: string[], network = false) =>
-    runJj(root, ["--ignore-working-copy", ...args], { readOnly: false, signal, network });
+  const mutate = async (args: string[], network = false) => {
+    await runJj(root, ["--ignore-working-copy", ...args], { readOnly: false, signal, network });
+    // jj 0.48 skips the colocated Git export while --ignore-working-copy suppresses it, so a
+    // plain snapshot flushes bookmark refs to Git branches the way earlier jj did immediately.
+    await runJj(root, ["util", "snapshot"], { readOnly: false, signal });
+  };
   const push = async (name: string, remote: string, expectedTargets: ReadonlyArray<string>) => {
     const current = await readBookmarkState(root, signal);
     requireWorkspace(current, action);

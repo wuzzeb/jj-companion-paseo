@@ -96,6 +96,22 @@ test("workspace shortcuts skip an empty @ and exclude immutable/trunk bookmarks"
   assert.equal(local(await readBookmarkState(repo), "topic").targets[0], state.target.commitId);
 });
 
+test("colocated mutations export bookmark refs to Git branches", async (t) => {
+  const { repo } = await repository(t);
+  const state = await readBookmarkState(repo);
+  await runBookmarkAction(repo, {
+    kind: "create",
+    name: "topic",
+    target: workspace(state),
+    publish: false,
+  });
+  const current = await readBookmarkState(repo);
+  const { stdout } = await execFileAsync("git", ["rev-parse", "--verify", "refs/heads/topic"], {
+    cwd: repo,
+  });
+  assert.equal(stdout.trim(), local(current, "topic").targets[0]);
+});
+
 test("the first push tracks a new local bookmark without a track action", async (t) => {
   const { repo, remote } = await repository(t);
   const state = await feature(repo);

@@ -9,7 +9,7 @@ import type {
 } from "@getpaseo/plugin/server";
 import {
   nonColocatedWorkspaceKey,
-  workspaceBaseSchema,
+  bookmarkBaseSchema,
   type WorkspaceBookmarkBase,
 } from "../shared/workspaces.js";
 import { listBookmarks } from "./bookmarks.js";
@@ -320,7 +320,12 @@ export async function createWorkspace({
   signal.throwIfAborted();
   const source = request.source;
   const { [nonColocatedWorkspaceKey]: selection, ...metadata } = request.metadata ?? {};
-  const nonColocated = workspaceBaseSchema.optional().parse(selection);
+  if (selection === "default") {
+    throw new Error(
+      "jj Companion no longer creates workspaces from a checkout's parents. Choose a jj bookmark, or Local to use the existing checkout.",
+    );
+  }
+  const nonColocated = bookmarkBaseSchema.optional().parse(selection);
   if (source.kind === "directory" && !nonColocated) return request;
 
   const sourcePath = source.kind === "directory" ? source.path : source.cwd;
@@ -396,6 +401,9 @@ export async function createWorkspace({
       generateName,
     );
     try {
+      // Always pin the revision: jj 0.48 moved the default `jj workspace add` parent to the
+      // closest immutable ancestor instead of the source working copy's parents. `@-` keeps the
+      // former behavior for worktree requests without a resolved base.
       await jj(
         jjRoot,
         signal,
@@ -404,7 +412,8 @@ export async function createWorkspace({
         "--name",
         name,
         ...(nonColocated ? ["--no-colocate"] : []),
-        ...(revision ? ["-r", revision] : []),
+        "-r",
+        revision ?? "@-",
         directory,
       );
     } catch (error) {

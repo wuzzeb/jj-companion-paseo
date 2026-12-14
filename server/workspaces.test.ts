@@ -90,7 +90,7 @@ function options(repo: string, workspacesRoot: string, projectKind: "git" | "non
 test("Codex roots preserve config and agent roots and include the exact linked Git directory", async (t) => {
   const { directory, repo } = await repository(t);
   const workspace = join(directory, "linked workspace");
-  await jj(repo, "workspace", "add", workspace);
+  await jj(repo, "workspace", "add", "-r", "@-", workspace);
   const alias = join(directory, "linked-alias");
   await symlink(workspace, alias, process.platform === "win32" ? "junction" : "dir");
   const commonGit = join(repo, ".git");
@@ -150,7 +150,7 @@ test("Codex roots preserve config and agent roots and include the exact linked G
 test("Codex roots support non-colocated and primary jj workspaces", async (t) => {
   const { directory, repo } = await repository(t, false);
   const workspace = join(directory, "linked");
-  await jj(repo, "workspace", "add", workspace);
+  await jj(repo, "workspace", "add", "-r", "@-", workspace);
   for (const cwd of [repo, workspace]) {
     const result = await configureCodexAgent({
       request: { workspaceId: null, config: { provider: "codex", cwd } },
@@ -284,9 +284,13 @@ for (const colocated of [true, false]) {
       await jjWorkspaceOptions("project", workspaceOptions.listProjects),
       colocated ? null : { kind: "non-colocated", bookmarks: [] },
     );
+    await jj(repo, "bookmark", "create", "main", "-r", "@-");
     const request: PluginHookRequests["workspace.create.before"] = {
       source: { kind: "directory", path: join(repo, "package"), projectId: "project" },
-      metadata: { [nonColocatedWorkspaceKey]: "default", "other-plugin.issue": "42" },
+      metadata: {
+        [nonColocatedWorkspaceKey]: { name: "main", remote: null },
+        "other-plugin.issue": "42",
+      },
     };
     const result = await createWorkspace({
       ...workspaceOptions,
@@ -316,6 +320,21 @@ for (const colocated of [true, false]) {
     await assert.rejects(readdir(destination), { code: "ENOENT" });
   });
 }
+
+test("rejects the removed checkout-parents workspace base", async (t) => {
+  const { repo, workspacesRoot } = await repository(t);
+  await assert.rejects(
+    createWorkspace({
+      request: {
+        source: { kind: "directory", path: repo, projectId: "project" },
+        metadata: { [nonColocatedWorkspaceKey]: "default" },
+      },
+      ...options(repo, workspacesRoot),
+    }),
+    /no longer creates workspaces from a checkout's parents/,
+  );
+  await assert.rejects(readdir(workspacesRoot), { code: "ENOENT" });
+});
 
 test("creates a non-colocated workspace from the selected jj bookmark", async (t) => {
   const { repo, workspacesRoot } = await repository(t, false);

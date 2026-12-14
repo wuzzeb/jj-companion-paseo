@@ -135,10 +135,9 @@ remain enabled, including description, conflict, and remote-update checks.
 ## Workspace creation
 
 Select a non-colocated jj project on Paseo's **New workspace** screen and use **jj workspace**.
-Choose **Local** to use the existing checkout, **New from checkout parents** for an isolated
-workspace that shares the checkout's parents, or **New from main** (or another local or remote jj
-bookmark) to start at a bookmark. The picker lists bookmarks with a single target. New workspaces
-from this picker have no `.git` entry.
+Choose **Local** to use the existing checkout, or **New from main** (or another local or remote jj
+bookmark) to start an isolated workspace at that bookmark. The picker lists bookmarks with a
+single target. New workspaces from this picker have no `.git` entry.
 
 For a colocated jj project, use Paseo's built-in **Local** and **New worktree** controls. **Local**
 opens the selected directory. **New worktree** creates a jj workspace at the selected Git base.

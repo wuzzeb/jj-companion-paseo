@@ -3,11 +3,10 @@ import { z } from "zod";
 
 export const nonColocatedWorkspaceKey = "jj-companion.nonColocatedWorkspace";
 
-const bookmarkBaseSchema = z
+export const bookmarkBaseSchema = z
   .object({ name: z.string().min(1), remote: z.string().nullable() })
   .readonly();
 export type WorkspaceBookmarkBase = z.infer<typeof bookmarkBaseSchema>;
-export const workspaceBaseSchema = z.union([z.literal("default"), bookmarkBaseSchema]);
 
 export const jjWorkspaceOptionsRpc = defineRpc({
   name: "workspaces.options",

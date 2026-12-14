@@ -2,14 +2,13 @@ import { useNewWorkspace, useRpc } from "@getpaseo/plugin/client";
 import { Combobox } from "@getpaseo/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
 import {
+  bookmarkBaseSchema,
   jjWorkspaceOptionsRpc,
   nonColocatedWorkspaceKey,
-  workspaceBaseSchema,
   type WorkspaceBookmarkBase,
 } from "../shared/workspaces.js";
 
 const local = { id: "local", label: "Local", description: "Use the current checkout", base: null };
-const parents = { id: "parents", label: "New from checkout parents", base: "default" as const };
 
 function bookmarkOption(base: WorkspaceBookmarkBase) {
   const name = base.remote === null ? base.name : `${base.name}@${base.remote}`;
@@ -27,9 +26,10 @@ export function JjWorkspacePicker() {
   });
   if (!options) return null;
 
-  const base = workspaceBaseSchema.safeParse(metadata[nonColocatedWorkspaceKey]).data;
-  const selection =
-    base === undefined ? local : base === "default" ? parents : bookmarkOption(base);
+  // Bases from older pickers (such as the removed checkout-parents option) parse to nothing
+  // and fall back to Local.
+  const base = bookmarkBaseSchema.safeParse(metadata[nonColocatedWorkspaceKey]).data;
+  const selection = base === undefined ? local : bookmarkOption(base);
   return (
     <Combobox
       title="jj workspace"
@@ -37,7 +37,7 @@ export function JjWorkspacePicker() {
       value={selection}
       search={async ({ query }) => {
         const filter = query.trim().toLowerCase();
-        return [local, parents, ...options.bookmarks.map(bookmarkOption)].filter(({ label }) =>
+        return [local, ...options.bookmarks.map(bookmarkOption)].filter(({ label }) =>
           label.toLowerCase().includes(filter),
         );
       }}

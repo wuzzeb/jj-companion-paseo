@@ -25,6 +25,10 @@ branches or merges. Individual merge changes use jj's merged-parent baseline. **
 **Tug** and **Push** in the branch row, returns to `fork_point(trunk()|@)` → `@`. The active
 comparison appears above the diff; a single change shows its description and metadata there instead.
 
+While the review pane is focused, **j** and **k** move the selected change and **n** and **p** move
+the selected file. The review tab title shows the change or range under review. All of these keys
+are configurable in Settings → Shortcuts.
+
 Branch comparisons use jj's `trunk()` alias, so the default branch does not need to be named `main`.
 For a repository with a custom trunk, configure the alias in jj, for example:
 

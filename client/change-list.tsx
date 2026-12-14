@@ -1,12 +1,20 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Pressable, Text, View, Platform, StyleSheet } from "react-native";
-import { useRpc, useWorkspace, type PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
+import type { FlatList as FlatListHandle } from "react-native";
+import {
+  useActionHandler,
+  useActionScope,
+  useRpc,
+  useWorkspace,
+  type PluginWorkspacePanelProps,
+} from "@getpaseo/plugin/client";
 import { FlatList, Icon, ScrollView } from "@getpaseo/plugin/client/ui";
 import { historyLimit, historyRpc, maxHistoryLimit, type Change } from "../shared/history.js";
 import { linearRange } from "../shared/linear-range.js";
 import { branchReview, type ReviewSnapshot, type ReviewTarget } from "../shared/review.js";
 import { layoutGraph, resolveSelection, rowHeight } from "./graph.js";
+import { navigationIndex } from "./review-navigation.js";
 import { GraphRail } from "./graph-rail.js";
 import { useBookmarks } from "./use-bookmarks.js";
 import { BookmarkControls } from "./bookmark-controls.js";
@@ -103,6 +111,37 @@ export function ChangeList({
   }, [bookmarks.state.data]);
   const styles = useMemo(() => createStyles(theme), [theme]);
 
+  const listRef = useRef<FlatListHandle<Change>>(null);
+  const changesScope = useActionScope("review-changes");
+  const moveSelection = (delta: number) => {
+    const changes = history?.changes ?? [];
+    const selectedRow = selected
+      ? changes.findIndex((change) => change.commitId === selected.commitId)
+      : null;
+    const index = navigationIndex(
+      changes.length,
+      selectedRow !== null && selectedRow >= 0 ? selectedRow : null,
+      delta,
+    );
+    if (index === null) return;
+    onSelect({ kind: "selection", anchor: revision(changes[index]) });
+    listRef.current?.scrollToIndex({ index, animated: true });
+  };
+  useActionHandler(
+    "review.change.next",
+    () => {
+      moveSelection(1);
+    },
+    { scope: changesScope },
+  );
+  useActionHandler(
+    "review.change.prev",
+    () => {
+      moveSelection(-1);
+    },
+    { scope: changesScope },
+  );
+
   return (
     <View
       style={styles.panel}
@@ -155,6 +194,7 @@ export function ChangeList({
           contentContainerStyle={{ width: Math.max(width, graph.width + 210) }}
         >
           <FlatList
+            ref={listRef}
             style={styles.list}
             data={history.changes}
             extraData={highlighted}

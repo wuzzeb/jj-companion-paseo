@@ -11,14 +11,42 @@ export default function contribute(client: PluginClientContext) {
     locations: ["workspace"],
     Component: ReviewPanel,
   });
-  client.addCommandCenterItem({
-    id: "open-review",
+  client.addAction({
+    id: "review.open",
     title: "Open jj review",
     icon: "GitCompareArrows",
     context: "workspace",
-    onSelect({ openPanel }) {
-      openPanel("review", { location: "workspace" });
-    },
+    run: ({ openPanel }) => openPanel("review", { location: "workspace" }),
+  });
+  client.addCommandCenterItem({
+    id: "open-review",
+    action: "review.open",
+    keywords: ["jj", "jujutsu", "diff", "review"],
+  });
+  // Scoped navigation actions have no run: they act only while the review pane is focused.
+  client.addAction({ id: "review.change.next", title: "Next change", context: "workspace" });
+  client.addAction({ id: "review.change.prev", title: "Previous change", context: "workspace" });
+  client.addAction({ id: "review.file.next", title: "Next file", context: "workspace" });
+  client.addAction({ id: "review.file.prev", title: "Previous file", context: "workspace" });
+  client.addKeybinding({
+    action: "review.change.next",
+    combo: "j",
+    when: { scope: "review-changes" },
+  });
+  client.addKeybinding({
+    action: "review.change.prev",
+    combo: "k",
+    when: { scope: "review-changes" },
+  });
+  client.addKeybinding({
+    action: "review.file.next",
+    combo: "n",
+    when: { scope: "review-files" },
+  });
+  client.addKeybinding({
+    action: "review.file.prev",
+    combo: "p",
+    when: { scope: "review-files" },
   });
   return () => {};
 }

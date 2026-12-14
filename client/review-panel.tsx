@@ -2,6 +2,8 @@ import { useEffect, type CSSProperties } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Text } from "react-native";
 import {
+  useActionHandler,
+  useActionScope,
   useRpc,
   useTabState,
   useWorkspace,
@@ -18,6 +20,7 @@ import {
   type ReviewTarget,
 } from "../shared/review.js";
 import { FilePane } from "./review-file-pane.js";
+import { navigationIndex } from "./review-navigation.js";
 import { reviewCss } from "./review-styles.js";
 import { ChangeList } from "./change-list.js";
 import { ReviewFiles } from "./review-files.js";
@@ -119,6 +122,34 @@ function Review({
   }, [setTitle, data]);
   const comparisonLabel = data?.snapshot.label ?? reviewTargetLabel(state.target);
   const file = data?.files.find((entry) => entry.path === state.path) ?? data?.files[0];
+  const filesScope = useActionScope("review-files");
+  const moveFile = (delta: number) => {
+    const files = data?.files ?? [];
+    const currentRow = file ? files.findIndex((entry) => entry.path === file.path) : null;
+    const index = navigationIndex(
+      files.length,
+      currentRow !== null && currentRow >= 0 ? currentRow : null,
+      delta,
+    );
+    if (index === null) return;
+    const next = files[index];
+    if (next.path === file?.path) return;
+    setState({ ...state, repository, path: next.path });
+  };
+  useActionHandler(
+    "review.file.next",
+    () => {
+      moveFile(1);
+    },
+    { scope: filesScope },
+  );
+  useActionHandler(
+    "review.file.prev",
+    () => {
+      moveFile(-1);
+    },
+    { scope: filesScope },
+  );
   const { colors } = theme;
   const variables = {
     "--review-page": colors.surface0,

@@ -20,7 +20,7 @@ The review interface works on desktop and web; native mobile diff review is not 
 
 ## Requirements
 
-- Paseo **0.19.0+**, with `pluginsEnabled: true` in its config.
+- Paseo **0.21.0+**, with `pluginsEnabled: true` in its config.
 - **jj 0.46.0+** and **Git 2.42+** on the daemon's PATH for normal use.
 - A jj repository, colocated or non-colocated.
 

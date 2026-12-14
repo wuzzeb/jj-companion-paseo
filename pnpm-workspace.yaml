@@ -1,9 +1,17 @@
 allowBuilds:
   esbuild: true
 autoInstallPeers: false
+# @getpaseo/highlight 0.21.3 pins @lezer/highlight and @lezer/common exactly, while its own
+# transitive dependencies resolve newer copies. Lezer matches tags by object identity, so two
+# @lezer/common copies make highlightTree match nothing and every token comes back plain.
+# Force one copy, at the versions @getpaseo/highlight pins, until upstream fixes the publish.
+overrides:
+  "@lezer/common": "1.5.1"
+  "@lezer/highlight": "1.2.3"
+  "@lezer/lr": "1.4.8"
 minimumReleaseAgeExclude:
-  - "@getpaseo/client@0.19.3"
-  - "@getpaseo/highlight@0.19.3"
-  - "@getpaseo/plugin@0.19.3"
-  - "@getpaseo/protocol@0.19.3"
-  - "@getpaseo/relay@0.19.3"
+  - "@getpaseo/client@0.21.3"
+  - "@getpaseo/highlight@0.21.3"
+  - "@getpaseo/plugin@0.21.3"
+  - "@getpaseo/protocol@0.21.3"
+  - "@getpaseo/relay@0.21.3"

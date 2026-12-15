@@ -1,7 +1,9 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
+import { useActionHandler, useActionScope } from "@getpaseo/plugin/client";
 import type { ReviewFile } from "../shared/review.js";
 import { buildFileTree, type FileNode } from "./review-file-tree.js";
 import { IconButton } from "./icon-button.js";
+import { navigationIndex } from "./review-navigation.js";
 
 interface FileSelection {
   readonly selectedPath: string | null;
@@ -19,8 +21,27 @@ export function ReviewFiles({
   readonly onToggleLayout: () => void;
 }) {
   const tree = useMemo(() => buildFileTree(files), [files]);
+  const listRef = useRef<HTMLElement>(null);
+  const scope = useActionScope("review-files");
+  const moveFile = (delta: number) => {
+    // The flat list and tree render different orders, and the browser owns directory expansion.
+    const rows = Array.from(
+      listRef.current?.querySelectorAll<HTMLButtonElement>("button[data-review-path]") ?? [],
+    ).filter((row) => !row.closest("details:not([open])"));
+    const current = rows.findIndex((row) => row.dataset.reviewPath === selection.selectedPath);
+    const index = navigationIndex(rows.length, current < 0 ? null : current, delta);
+    if (index === null) return;
+    const next = rows[index];
+    const path = next.dataset.reviewPath;
+    if (path === undefined) return;
+    selection.onSelect(path);
+    next.scrollIntoView({ block: "nearest" });
+  };
+  useActionHandler("review.file.next", () => moveFile(1), { scope });
+  useActionHandler("review.file.prev", () => moveFile(-1), { scope });
+
   return (
-    <nav className="review-files" aria-label="Changed files">
+    <nav ref={listRef} className="review-files" aria-label="Changed files">
       <div className="review-files-header">
         <span className="review-file-count">
           {files.length} changed {files.length === 1 ? "file" : "files"}
@@ -72,6 +93,7 @@ function FileButton({
   return (
     <button
       className="review-file"
+      data-review-path={file.path}
       data-status={file.status}
       aria-pressed={file.path === selectedPath}
       aria-label={file.path}

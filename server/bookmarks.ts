@@ -8,6 +8,7 @@ import {
   type BookmarkTarget,
 } from "../shared/bookmarks.js";
 import { jsonLines, runJj } from "./jj.js";
+import { hasGitCheckout } from "./repository.js";
 
 const revisionTemplate =
   'json({"commitId" => commit_id, "changeId" => change_id, "parents" => parents.map(|p| p.commit_id()), "empty" => empty}) ++ "\\n"';
@@ -174,11 +175,18 @@ export async function runBookmarkAction(
         : id,
     ),
   );
-  const mutate = async (args: string[], network = false) => {
+  const colocated = await hasGitCheckout(root);
+  const mutate = async (args: ReadonlyArray<string>, network = false) => {
     await runJj(root, ["--ignore-working-copy", ...args], { readOnly: false, signal, network });
-    // jj 0.48 skips the colocated Git export while --ignore-working-copy suppresses it, so a
-    // plain snapshot flushes bookmark refs to Git branches the way earlier jj did immediately.
-    await runJj(root, ["util", "snapshot"], { readOnly: false, signal });
+    if (!colocated) return;
+    // jj 0.48 skips automatic export with --ignore-working-copy. Export explicitly so edits
+    // made during the action stay outside its pinned working-copy snapshot.
+    try {
+      await runJj(root, ["--ignore-working-copy", "git", "export"], { readOnly: false, signal });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(`The jj command succeeded, but exporting refs to Git failed. ${message}`);
+    }
   };
   const push = async (name: string, remote: string, expectedTargets: ReadonlyArray<string>) => {
     const current = await readBookmarkState(root, signal);

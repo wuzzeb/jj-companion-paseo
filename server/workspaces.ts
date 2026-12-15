@@ -16,7 +16,7 @@ import { listBookmarks } from "./bookmarks.js";
 import { createNameId } from "./names.js";
 import { runWorktreeLifecycle } from "./lifecycle.js";
 import { readCodexWritableRoots } from "./codex-config.js";
-import { findJjRoot, sharedRepositoryPath } from "./repository.js";
+import { findJjRoot, hasGitCheckout, sharedRepositoryPath } from "./repository.js";
 import { runSubprocess } from "./subprocess.js";
 
 const ownershipSchema = z
@@ -90,7 +90,7 @@ export async function jjWorkspaceOptions(projectId: string, listProjects: ListPr
   if (!project || project.projectKind === "git") return null;
   const directory = await optionalRealpath(project.projectRootPath);
   const root = directory && (await findJjRoot(directory));
-  if (!root || (await optionalRealpath(join(root, ".git")))) return null;
+  if (!root || (await hasGitCheckout(root))) return null;
 
   const bookmarks = await listBookmarks(root);
   return {
@@ -164,7 +164,7 @@ export async function configureCodexAgent({
   const repo = await sharedRepositoryPath(root);
   const sharedRoot = dirname(repo);
   const roots = [sharedRoot];
-  if (await optionalRealpath(join(root, ".git"))) {
+  if (await hasGitCheckout(root)) {
     const stdout = await runSubprocess(
       "git",
       [

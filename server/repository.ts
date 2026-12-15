@@ -2,6 +2,16 @@ import { lstat, readFile, readdir, realpath, stat } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import type { Repository } from "../shared/repositories.js";
 
+export async function hasGitCheckout(root: string): Promise<boolean> {
+  try {
+    await stat(join(root, ".git"));
+    return true;
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return false;
+    throw error;
+  }
+}
+
 // The primary workspace stores a directory here; linked workspaces store a path.
 export async function sharedRepositoryPath(root: string): Promise<string> {
   const path = join(root, ".jj", "repo");

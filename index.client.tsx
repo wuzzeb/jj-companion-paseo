@@ -23,6 +23,7 @@ export default function contribute(client: PluginClientContext) {
     action: "review.open",
     keywords: ["jj", "jujutsu", "diff", "review"],
   });
+  client.addKeybinding({ action: "review.open", combo: "Mod+Shift+9" });
   // Scoped navigation actions have no run: they act only while the review pane is focused.
   client.addAction({ id: "review.change.next", title: "Next change", context: "workspace" });
   client.addAction({ id: "review.change.prev", title: "Previous change", context: "workspace" });
@@ -30,22 +31,22 @@ export default function contribute(client: PluginClientContext) {
   client.addAction({ id: "review.file.prev", title: "Previous file", context: "workspace" });
   client.addKeybinding({
     action: "review.change.next",
-    combo: "j",
+    combo: "J",
     when: { scope: "review-changes" },
   });
   client.addKeybinding({
     action: "review.change.prev",
-    combo: "k",
+    combo: "K",
     when: { scope: "review-changes" },
   });
   client.addKeybinding({
     action: "review.file.next",
-    combo: "n",
+    combo: "N",
     when: { scope: "review-files" },
   });
   client.addKeybinding({
     action: "review.file.prev",
-    combo: "p",
+    combo: "P",
     when: { scope: "review-files" },
   });
   return () => {};

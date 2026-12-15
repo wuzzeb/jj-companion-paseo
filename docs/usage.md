@@ -26,9 +26,9 @@ branches or merges. Individual merge changes use jj's merged-parent baseline. **
 comparison appears above the diff; a single change shows its description and metadata there instead.
 
 Press **Ctrl+Shift+9** (**Cmd+Shift+9** on macOS) to open review from a workspace. While the review
-pane is focused, **j** and **k** move the selected change and **n** and **p** move the selected file.
-The review tab title shows the change or range under review. These shortcuts are configurable in
-Settings → Shortcuts.
+pane is focused, **j** and **k** move the selected change and **n** and **p** move the selected
+file. The review tab title shows the change or range under review. These shortcuts are configurable
+in Settings → Shortcuts.
 
 Branch comparisons use jj's `trunk()` alias, so the default branch does not need to be named `main`.
 For a repository with a custom trunk, configure the alias in jj, for example:
@@ -141,8 +141,8 @@ remain enabled, including description, conflict, and remote-update checks.
 
 Select a non-colocated jj project on Paseo's **New workspace** screen and use **jj workspace**.
 Choose **Local** to use the existing checkout, or **New from main** (or another local or remote jj
-bookmark) to start an isolated workspace at that bookmark. The picker lists bookmarks with a
-single target. New workspaces from this picker have no `.git` entry.
+bookmark) to start an isolated workspace at that bookmark. The picker lists bookmarks with a single
+target. New workspaces from this picker have no `.git` entry.
 
 For a colocated jj project, use Paseo's built-in **Local** and **New worktree** controls. **Local**
 opens the selected directory. **New worktree** creates a jj workspace at the selected Git base.

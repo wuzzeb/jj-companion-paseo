@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { PluginTheme } from "@getpaseo/plugin";
-import { Icon, Modal, ScrollView } from "@getpaseo/plugin/client/ui";
+import { Modal, ScrollView } from "@getpaseo/plugin/client/ui";
 import type { BookmarkAction } from "../shared/bookmarks.js";
 import type { useBookmarks } from "./use-bookmarks.js";
 import { ActionButton } from "./action-button.js";
@@ -25,7 +25,6 @@ export function BookmarkControls({
   const [managerOpen, setManagerOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [branchChoice, setBranchChoice] = useState<string | null>(null);
-  const [branchesOpen, setBranchesOpen] = useState(false);
   const branch = state?.candidates.includes(branchChoice ?? "")
     ? branchChoice
     : state?.candidates.length === 1
@@ -125,33 +124,30 @@ export function BookmarkControls({
           style={{ flexDirection: "row", gap: 8, alignItems: "center" }}
         >
           {state.candidates.length > 1 ? (
-            <Pressable
-              onPress={() => setBranchesOpen(true)}
-              accessibilityRole="button"
-              accessibilityLabel={`Choose branch bookmark${branch ? `: ${branch}` : ""}`}
-              accessibilityState={{ disabled: actions.busy, expanded: branchesOpen }}
+            <select
+              aria-label="Choose branch bookmark for Tug and Push"
+              value={branch ?? ""}
               disabled={actions.busy}
+              onChange={(event) => setBranchChoice(event.target.value)}
               style={{
                 flex: 1,
                 minWidth: 0,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 5,
-                padding: 6,
-                borderWidth: 1,
-                borderColor: theme.colors.border,
+                padding: "5px 6px",
+                border: `1px solid ${theme.colors.border}`,
                 borderRadius: 5,
+                color: theme.colors.foreground,
+                backgroundColor: theme.colors.surface1,
+                fontSize: 11,
                 opacity: actions.busy ? 0.45 : 1,
               }}
             >
-              <Text
-                numberOfLines={1}
-                style={{ color: theme.colors.foreground, fontSize: 11, flex: 1 }}
-              >
-                {branch ?? "Select branch bookmark…"}
-              </Text>
-              <Icon name="ChevronDown" size={12} color={theme.colors.foregroundMuted} />
-            </Pressable>
+              {branch === null ? <option value="">Select branch bookmark…</option> : null}
+              {state.candidates.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
           ) : (
             <Text
               numberOfLines={1}
@@ -185,40 +181,6 @@ export function BookmarkControls({
           </ScrollView>
         ) : null}
       </View>
-
-      <Modal title="Branch bookmark" open={branchesOpen} onOpenChange={setBranchesOpen}>
-        <Modal.Content>
-          <Text style={{ color: theme.colors.foregroundMuted }}>
-            Choose the branch bookmark for Tug and Push.
-          </Text>
-          {state.candidates.map((name) => (
-            <Pressable
-              key={name}
-              accessibilityRole="radio"
-              accessibilityLabel={name}
-              accessibilityState={{ checked: branch === name, disabled: actions.busy }}
-              disabled={actions.busy}
-              onPress={() => {
-                setBranchChoice(name);
-                setBranchesOpen(false);
-              }}
-              style={{
-                padding: 10,
-                borderRadius: 5,
-                backgroundColor: theme.colors.surface1,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 8,
-              }}
-            >
-              <Text style={{ color: theme.colors.foreground, flex: 1 }}>{name}</Text>
-              {branch === name ? (
-                <Icon name="Check" size={15} color={theme.colors.foreground} />
-              ) : null}
-            </Pressable>
-          ))}
-        </Modal.Content>
-      </Modal>
 
       <Modal title="Git remote" open={remotesOpen} onOpenChange={setRemotesOpen}>
         <Modal.Content>

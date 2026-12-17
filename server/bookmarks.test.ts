@@ -112,6 +112,43 @@ test("colocated mutations export bookmark refs to Git branches", async (t) => {
   assert.equal(stdout.trim(), local(current, "topic").targets[0]);
 });
 
+test("reports partial Git exports without stopping a publish", async (t) => {
+  const { repo, remote } = await repository(t);
+  const state = await feature(repo, "topic");
+  const target = workspace(state);
+  await assert.rejects(
+    runBookmarkAction(repo, { kind: "create", name: "topic/nested", target, publish: false }),
+    /Created “topic\/nested” locally\.[\s\S]*Git export[\s\S]*topic\/nested@git/,
+  );
+  assert.equal(
+    local(await readBookmarkState(repo), "topic/nested").targets[0],
+    state.target.commitId,
+  );
+  await assert.rejects(
+    execFileAsync("git", ["show-ref", "--verify", "refs/heads/topic/nested"], {
+      cwd: repo,
+    }),
+  );
+
+  await assert.rejects(
+    runBookmarkAction(repo, {
+      kind: "create",
+      name: "other",
+      target,
+      publish: true,
+      remote: "origin",
+    }),
+    /Created and pushed “other” to origin\.[\s\S]*Git export[\s\S]*topic\/nested@git/,
+  );
+  const { stdout } = await execFileAsync("git", [
+    "--git-dir",
+    remote,
+    "rev-parse",
+    "refs/heads/other",
+  ]);
+  assert.equal(stdout.trim(), state.target.commitId);
+});
+
 test("the first push tracks a new local bookmark without a track action", async (t) => {
   const { repo, remote } = await repository(t);
   const state = await feature(repo);

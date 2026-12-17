@@ -176,17 +176,34 @@ export async function runBookmarkAction(
     ),
   );
   const colocated = await hasGitCheckout(root);
+  let gitExportWarning: string | undefined;
   const mutate = async (args: ReadonlyArray<string>, network = false) => {
     await runJj(root, ["--ignore-working-copy", ...args], { readOnly: false, signal, network });
     if (!colocated) return;
     // jj 0.48 skips automatic export with --ignore-working-copy. Export explicitly so edits
     // made during the action stay outside its pinned working-copy snapshot.
+    let stderr = "";
     try {
-      await runJj(root, ["--ignore-working-copy", "git", "export"], { readOnly: false, signal });
+      await runJj(root, ["--ignore-working-copy", "--quiet", "git", "export"], {
+        readOnly: false,
+        signal,
+        onStderr: (text) => {
+          stderr += text;
+        },
+      });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(`The jj command succeeded, but exporting refs to Git failed. ${message}`);
     }
+    // Partial exports exit successfully. Report the latest result after the action finishes,
+    // so an unrelated local ref cannot stop the remaining steps of a publish.
+    const warningStart = stderr.search(/^Warning: Failed to export some /m);
+    gitExportWarning = warningStart === -1 ? undefined : stderr.slice(warningStart).trimEnd();
+  };
+  const finish = (message: string) => {
+    if (gitExportWarning)
+      throw new Error(`${message}\nGit export was incomplete.\n${gitExportWarning}`);
+    return message;
   };
   const push = async (name: string, remote: string, expectedTargets: ReadonlyArray<string>) => {
     const current = await readBookmarkState(root, signal);
@@ -258,9 +275,11 @@ export async function runBookmarkAction(
           );
         }
       }
-      return action.publish
-        ? `Created and pushed “${action.name}” to ${action.remote}.`
-        : `Created “${action.name}” locally. Its first push will track it automatically.`;
+      return finish(
+        action.publish
+          ? `Created and pushed “${action.name}” to ${action.remote}.`
+          : `Created “${action.name}” locally. Its first push will track it automatically.`,
+      );
     }
     case "tug": {
       const bookmark = workspaceBookmark(state, action.name);
@@ -272,7 +291,9 @@ export async function runBookmarkAction(
         "--",
         `exact:${bookmark.name}`,
       ]);
-      return `Moved “${bookmark.name}” to ${state.target.changeId.slice(0, 8)}${state.usesParent ? " (@-)" : " (@)"}.`;
+      return finish(
+        `Moved “${bookmark.name}” to ${state.target.changeId.slice(0, 8)}${state.usesParent ? " (@-)" : " (@)"}.`,
+      );
     }
     case "push": {
       const bookmark =
@@ -284,11 +305,11 @@ export async function runBookmarkAction(
       if (bookmark.conflict)
         throw new Error(`Bookmark “${bookmark.name}” is conflicted. Resolve it before pushing.`);
       await push(bookmark.name, action.remote, bookmark.targets);
-      return `Pushed “${bookmark.name}” to ${action.remote}.`;
+      return finish(`Pushed “${bookmark.name}” to ${action.remote}.`);
     }
     case "fetch":
       await mutate(["git", "fetch", "--remote", `exact:${action.remote}`], true);
-      return `Fetched ${action.remote}.`;
+      return finish(`Fetched ${action.remote}.`);
     case "move":
       await mutate([
         "bookmark",
@@ -299,13 +320,15 @@ export async function runBookmarkAction(
         "--",
         `exact:${action.name}`,
       ]);
-      return `Moved “${action.name}”.`;
+      return finish(`Moved “${action.name}”.`);
     case "rename":
       await mutate(["bookmark", "rename", "--", action.name, action.newName]);
-      return `Renamed “${action.name}” to “${action.newName}”.`;
+      return finish(`Renamed “${action.name}” to “${action.newName}”.`);
     case "delete":
       await mutate(["bookmark", "delete", "--", `exact:${action.name}`]);
-      return `Deleted “${action.name}” locally. Remote deletion takes effect when you push it.`;
+      return finish(
+        `Deleted “${action.name}” locally. Remote deletion takes effect when you push it.`,
+      );
     case "track":
     case "untrack":
       await mutate([
@@ -316,6 +339,8 @@ export async function runBookmarkAction(
         "--",
         `exact:${action.name}`,
       ]);
-      return `${action.kind === "track" ? "Tracking" : "Untracked"} ${action.name}@${action.remote}.`;
+      return finish(
+        `${action.kind === "track" ? "Tracking" : "Untracked"} ${action.name}@${action.remote}.`,
+      );
   }
 }

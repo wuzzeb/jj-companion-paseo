@@ -7,9 +7,10 @@ export async function runJj(
     readonly operation?: string;
     readonly signal?: AbortSignal;
     readonly network?: boolean;
+    readonly onStderr?: (text: string) => void;
   } = {},
 ): Promise<string> {
-  const { readOnly = true, operation = "@", signal, network = false } = options;
+  const { readOnly = true, operation = "@", signal, network = false, onStderr } = options;
   return runSubprocess(
     "jj",
     [
@@ -23,6 +24,7 @@ export async function runJj(
       cwd,
       timeoutMs: network ? 180_000 : 20_000,
       signal,
+      onStderr,
       env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" },
     },
   );

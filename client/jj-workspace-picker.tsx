@@ -9,6 +9,7 @@ import {
 } from "../shared/workspaces.js";
 
 const local = { id: "local", label: "Local", description: "Use the current checkout", base: null };
+const chooseBase = { id: "choose-base", label: "Choose a workspace base" };
 
 function bookmarkOption(base: WorkspaceBookmarkBase) {
   const name = base.remote === null ? base.name : `${base.name}@${base.remote}`;
@@ -26,10 +27,9 @@ export function JjWorkspacePicker() {
   });
   if (!options) return null;
 
-  // Bases from older pickers (such as the removed checkout-parents option) parse to nothing
-  // and fall back to Local.
-  const base = bookmarkBaseSchema.safeParse(metadata[nonColocatedWorkspaceKey]).data;
-  const selection = base === undefined ? local : bookmarkOption(base);
+  const savedBase = metadata[nonColocatedWorkspaceKey];
+  const base = bookmarkBaseSchema.safeParse(savedBase).data;
+  const selection = base ? bookmarkOption(base) : savedBase === undefined ? local : chooseBase;
   return (
     <Combobox
       title="jj workspace"

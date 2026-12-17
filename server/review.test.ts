@@ -250,6 +250,36 @@ test("endpoint and revset comparisons pin the requested revisions instead of the
   await assert.rejects(openReview(root, { kind: "revisions", revset: "none()" }), /empty/);
 });
 
+test("comparison tabs reopen the original change and range after rewrites", async (t) => {
+  const { root } = await fixture(t);
+  await writeFile(join(root, "first.txt"), "first\n");
+  await jj(root, "describe", "-m", "first");
+  const first = await revision(root);
+  const single = await openReview(root, { kind: "selection", anchor: first });
+  await jj(root, "new", "-m", "second");
+  await writeFile(join(root, "second.txt"), "second\n");
+  await jj(root, "util", "snapshot");
+  const second = await revision(root);
+  const range = await openReview(root, { kind: "selection", anchor: second, end: first });
+
+  await jj(root, "describe", "-r", first.changeId, "-m", "rewritten first");
+  await writeFile(join(root, "second.txt"), "pending working copy edit\n");
+  const before = await operation(root);
+  for (const [original, newest] of [
+    [single, first.commitId],
+    [range, second.commitId],
+  ] as const) {
+    const reopened = await openReview(root, {
+      kind: "pinned-selection",
+      operation: original.snapshot.operation,
+      oldest: first.commitId,
+      newest,
+    });
+    assert.deepEqual(reopened, original);
+  }
+  assert.equal(await operation(root), before);
+});
+
 test("selected changes follow unambiguous rewrites and merged-parent baselines", async (t) => {
   const { root, lines } = await fixture(t);
   lines[4] = "left side\n";

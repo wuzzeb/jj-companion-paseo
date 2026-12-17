@@ -25,6 +25,10 @@ branches or merges. Individual merge changes use jj's merged-parent baseline. **
 **Tug** and **Push** in the branch row, returns to `fork_point(trunk()|@)` → `@`. The active
 comparison appears above the diff; a single change shows its description and metadata there instead.
 
+Use **Open comparison in new tab** in the comparison header to keep a selected change or range open
+while you browse other changes. The separate tab keeps the exact commits and its own file selection
+and layout. Opening the same commits from the same repository brings that tab forward.
+
 Press **Ctrl+Shift+9** (**Cmd+Shift+9** on macOS) to open review from a workspace. While the review
 pane is focused, **j** and **k** move the selected change and **n** and **p** move the selected
 file. These shortcuts are configurable in Settings → Shortcuts.

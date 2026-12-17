@@ -2,15 +2,15 @@
 
 Originally recorded November 11, 2026; rechecked against the local Paseo 0.16.1 checkout on
 November 17. Rechecked against Paseo 0.20.2 on December 8: file navigation is now supported;
-typography and parsed-diff rendering remain open. Rechecked against Paseo 0.21.3 on December 14:
-`tab.setTitle` and actions/keybindings are now adopted (below). Keep the JayJay renderer until a
-supported alternative is useful enough to replace it.
+typography and parsed-diff rendering remain open. Paseo 0.21 support includes actions, keybindings,
+and comparison tabs with `params` and `identity`. Keep the JayJay renderer until a supported
+alternative is useful enough to replace it.
 
 ## Adopted: working-copy file navigation
 
 The review header now offers **View full file** beside the context and diff-layout controls.
 It uses the 0.19 workspace layout API to open `paseo/file` beside review. The plugin now pins
-SDK 0.21.3 and requires daemon and app 0.21.0 or later. Server validation restricts navigation
+SDK 0.21.5 and requires daemon and app 0.21.0 or later. Server validation restricts navigation
 to a file in the pinned comparison whose destination is the pinned working-copy commit, with
 a single change or contiguous linear range for revision-set comparisons. The current workspace
 must still edit that same change, and the destination file must exist. Clicking repeats these
@@ -71,14 +71,14 @@ operation subscriptions/reconnects, and archive cleanup on a disposable workspac
 | API | Possible use here | Version / constraints |
 | --- | --- | --- |
 | Workspace layout and built-in `paseo/file` target | Open a working-copy file beside jj review | 0.19; resolves the earlier file-navigation API gap. `useWorkspaceLayout(workspaceId).open({ panelId: "paseo/file", params: { path } }, { placement: { type: "beside" } })`. Paths may be workspace-relative or absolute; preserve the revision/rename/deletion eligibility checks below. |
-| `params` schemas, `identity`, `revision` | Separate pinned comparisons into tabs, or retarget an existing review | 0.20; flat string/number/undefined params. These are caller inputs; do not treat them as panel-owned state. |
-| `tab.state`, `tab.setTitle`, panel `minWidth` | Restore review selection, label comparisons, keep Explorer review usable | **Adopted** `tab.state` (selection) and `tab.setTitle` (label the reviewed change/range). Layout/tab ID requires 0.19; dynamic titles arrive in 0.20. Panel `minWidth` stays open: the review is a workspace panel, not an Explorer panel. |
+| `params` schemas, `identity`, `revision` | Separate pinned comparisons into tabs | **Adopted** `params` and `identity`. Dedicated comparison tabs use the repository and exact commit endpoints as their identity. The operation identifies the original snapshot. |
+| `tab.state`, `tab.setTitle`, panel `minWidth` | Restore review selection and label comparison tabs | **Adopted** `tab.state` for review preferences and `tab.setTitle` for dedicated comparison tabs. The main review tab has a static title. |
 | Actions, keybindings, scoped handlers, shortcut badges | Open review and navigate changes/files using configurable shortcuts | **Adopted** in 0.21.3: an `Open jj review` workspace action plus `j`/`k` change and `n`/`p` file navigation, each handler scoped to the mounted review. |
 | `requirements.app` | Declare a separate app minimum when adopting client APIs | 0.19; choose app/daemon minimums deliberately instead of unnecessarily requiring a newer daemon for a client-only feature. |
 | `AgentChat`, `HtmlFrame`, composer pills, `openScreen` | Optional future agent-assisted review or composer integration | 0.20; no immediate migration needed for the current review interface. |
 
-Opening a live file from review and scoped keyboard shortcuts are now adopted. Parameterized
-comparison tabs still need a separate UX decision. `PluginTheme` still contains
+Opening a live file from review, scoped keyboard shortcuts, and dedicated comparison tabs are now
+adopted. `PluginTheme` still contains
 only colors, and `client/ui` still exports no parsed-diff renderer: retain JayJay and keep the
 font-size and renderer requests open. Opening `paseo/commit-diff` is supported but does not accept
 our plugin-supplied parsed jj comparison.

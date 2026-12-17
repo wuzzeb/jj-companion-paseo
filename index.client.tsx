@@ -1,6 +1,12 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { JjWorkspacePicker } from "./client/jj-workspace-picker.js";
-import { ReviewPanel } from "./client/review-panel.js";
+import {
+  ComparisonPanel,
+  comparisonPanelId,
+  comparisonPanelIdentity,
+  comparisonPanelParams,
+  ReviewPanel,
+} from "./client/review-panel.js";
 
 export default function contribute(client: PluginClientContext) {
   client.addNewWorkspaceItem({ id: "jj-workspace", Component: JjWorkspacePicker });
@@ -10,6 +16,14 @@ export default function contribute(client: PluginClientContext) {
     icon: "GitCompareArrows",
     locations: ["workspace"],
     Component: ReviewPanel,
+  });
+  client.addWorkspacePanel({
+    id: comparisonPanelId,
+    title: "jj comparison",
+    icon: "GitCompareArrows",
+    params: comparisonPanelParams,
+    identity: comparisonPanelIdentity,
+    Component: ComparisonPanel,
   });
   client.addAction({
     id: "review.open",

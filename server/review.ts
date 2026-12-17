@@ -58,10 +58,15 @@ export async function openReview(
 ) {
   const target = reviewTargetSchema.parse(input);
   root = await realpath(root);
-  await runJj(root, ["util", "snapshot"], { readOnly: false, signal });
-  const operation = (
-    await runJj(root, ["op", "log", "--no-graph", "-n", "1", "-T", "id"], { signal })
-  ).trim();
+  let operation: string;
+  if (target.kind === "pinned-selection") {
+    operation = target.operation;
+  } else {
+    await runJj(root, ["util", "snapshot"], { readOnly: false, signal });
+    operation = (
+      await runJj(root, ["op", "log", "--no-graph", "-n", "1", "-T", "id"], { signal })
+    ).trim();
+  }
   const read = async (revset: string) => {
     const output = await runJj(
       root,
@@ -74,6 +79,15 @@ export async function openReview(
     const nodes = await read(revset);
     if (nodes.length !== 1) throw new Error(`${revset} must resolve to exactly one revision.`);
     return nodes[0].commitId;
+  };
+  const selectRange = async (anchor: string, end: string) => {
+    const interval = await read(`${anchor}::${end} | ${end}::${anchor}`);
+    const path = linearRange(interval, anchor, end);
+    if (!path)
+      throw new Error(
+        "Select changes on the same linear stack. Ranges cannot cross branches or merges.",
+      );
+    return path;
   };
   let comparison: ReviewSnapshot["comparison"];
   let label = reviewTargetLabel(target);
@@ -88,6 +102,8 @@ export async function openReview(
       nodes = await read(target.kind === "change" ? target.revision : target.revset);
       if (target.kind === "change" && nodes.length !== 1)
         throw new Error("Enter exactly one change, or use Changes (revset) for multiple changes.");
+    } else if (target.kind === "pinned-selection") {
+      nodes = await selectRange(target.oldest, target.newest);
     } else {
       const targets = target.end ? [target.anchor, target.end] : [target.anchor];
       const candidates = await read(
@@ -105,15 +121,7 @@ export async function openReview(
       if (resolved.length === 1) nodes = resolved;
       else {
         const [anchor, end] = resolved;
-        const interval = await read(
-          `${anchor.commitId}::${end.commitId} | ${end.commitId}::${anchor.commitId}`,
-        );
-        const path = linearRange(interval, anchor.commitId, end.commitId);
-        if (!path)
-          throw new Error(
-            "Select changes on the same linear stack. Ranges cannot cross branches or merges.",
-          );
-        nodes = path;
+        nodes = await selectRange(anchor.commitId, end.commitId);
       }
     }
     if (nodes.length === 0) throw new Error("The selected revset is empty.");
@@ -123,7 +131,7 @@ export async function openReview(
     label =
       nodes.length === 1
         ? `${nodes[0].changeId.slice(0, 12)} · ${nodes[0].description.split("\n")[0] || "(no description)"}`
-        : target.kind === "selection"
+        : target.kind === "selection" || target.kind === "pinned-selection"
           ? `${nodes.length} changes · ${nodes.at(-1)!.changeId.slice(0, 12)} → ${nodes[0].changeId.slice(0, 12)} (inclusive)`
           : `${nodes.length} changes · ${reviewTargetLabel(target)}`;
   }

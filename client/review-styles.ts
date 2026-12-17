@@ -21,8 +21,10 @@ export const reviewCss = `
 .paseo-jj-review .review-column-divider:hover::after, .paseo-jj-review .review-column-divider[data-resizing=true]::after { inset:0; background:var(--review-accent); }
 .paseo-jj-review .review-layout:has(.review-column-divider[data-resizing=true]) * { cursor:col-resize !important; user-select:none !important; }
 .paseo-jj-review .review-document { display:flex; flex:1; flex-direction:column; min-width:0; min-height:0; }
-.paseo-jj-review .review-comparison-caption { flex-shrink:0; padding:8px 14px; border-bottom:1px solid var(--review-border); color:var(--review-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.paseo-jj-review .review-change-description { flex-shrink:0; max-height:180px; overflow:auto; padding:10px 14px; border-bottom:1px solid var(--review-border); }
+.paseo-jj-review .review-comparison-header { flex-shrink:0; display:flex; align-items:flex-start; border-bottom:1px solid var(--review-border); }
+.paseo-jj-review .review-comparison-header > .review-icon-button { margin:5px 8px 5px 0; }
+.paseo-jj-review .review-comparison-caption { flex:1; min-width:0; padding:8px 14px; color:var(--review-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.paseo-jj-review .review-change-description { flex:1; min-width:0; max-height:180px; overflow:auto; padding:10px 14px; }
 .paseo-jj-review .review-change-description h2 { margin:0; font-size:14px; font-weight:600; overflow-wrap:anywhere; }
 .paseo-jj-review .review-change-description p { margin:6px 0; white-space:pre-wrap; overflow-wrap:anywhere; }
 .paseo-jj-review .review-change-meta { display:flex; flex-wrap:wrap; align-items:center; gap:5px 12px; margin-top:6px; color:var(--review-muted); font-size:11px; }

@@ -4,12 +4,19 @@ import { repositoryInput } from "./repositories.js";
 import { revisionSchema } from "./bookmarks.js";
 
 const commitId = z.string().regex(/^[0-9a-f]{40,64}$/);
+const operationId = z.string().regex(/^[0-9a-f]{128}$/);
 const expression = z.string().trim().min(1).max(4096);
+export const pinnedSelectionSchema = z.object({
+  operation: operationId,
+  oldest: commitId,
+  newest: commitId,
+});
 export const reviewTargetSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("branch") }).readonly(),
   z.object({ kind: z.literal("endpoints"), from: expression, to: expression }).readonly(),
   z.object({ kind: z.literal("revisions"), revset: expression }).readonly(),
   z.object({ kind: z.literal("change"), revision: expression }).readonly(),
+  pinnedSelectionSchema.extend({ kind: z.literal("pinned-selection") }).readonly(),
   z
     .object({
       kind: z.literal("selection"),
@@ -31,6 +38,10 @@ export function reviewTargetLabel(target: ReviewTarget): string {
       return `Changes in ${target.revset}`;
     case "change":
       return `Change ${target.revision}`;
+    case "pinned-selection":
+      return target.oldest === target.newest
+        ? `Commit ${target.newest.slice(0, 12)}`
+        : `Commits ${target.oldest.slice(0, 12)} → ${target.newest.slice(0, 12)}`;
     case "selection":
       return target.end
         ? `Changes ${target.anchor.changeId.slice(0, 12)} ↔ ${target.end.changeId.slice(0, 12)} (inclusive)`
@@ -57,7 +68,7 @@ const comparisonSchema = z.discriminatedUnion("kind", [
 export const reviewSnapshotSchema = z
   .object({
     root: z.string().min(1),
-    operation: z.string().regex(/^[0-9a-f]{128}$/),
+    operation: operationId,
     comparison: comparisonSchema,
     label: z.string(),
     change: reviewedChangeSchema.nullable().default(null),

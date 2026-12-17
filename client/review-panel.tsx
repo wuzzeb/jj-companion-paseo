@@ -1,16 +1,19 @@
-import type { CSSProperties } from "react";
+import { useEffect, type CSSProperties } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Text } from "react-native";
 import {
   useRpc,
   useTabState,
   useWorkspace,
+  useWorkspaceLayout,
   type PluginWorkspacePanelProps,
 } from "@getpaseo/plugin/client";
+import { useToast } from "@getpaseo/plugin/client/ui";
 import { z } from "zod";
 import { repositoriesRpc, repositorySelectionSchema } from "../shared/repositories.js";
 import {
   reviewOpenRpc,
+  pinnedSelectionSchema,
   type ReviewSnapshot,
   reviewTargetSchema,
   reviewTargetLabel,
@@ -29,6 +32,16 @@ const minChangesWidth = 260;
 const minFilesWidth = 140;
 const minDiffWidth = 240;
 
+export const comparisonPanelId = "review-comparison";
+export const comparisonPanelParams = pinnedSelectionSchema
+  .extend({ repository: repositorySelectionSchema })
+  .readonly();
+type ComparisonPanelParams = z.infer<typeof comparisonPanelParams>;
+
+export function comparisonPanelIdentity({ repository, oldest, newest }: ComparisonPanelParams) {
+  return JSON.stringify([repository, oldest, newest]);
+}
+
 const stateSchema = z
   .object({
     repository: repositorySelectionSchema.default("."),
@@ -43,7 +56,15 @@ const stateSchema = z
   })
   .readonly();
 
-export function ReviewPanel(props: PluginWorkspacePanelProps) {
+type ReviewPanelProps = PluginWorkspacePanelProps & {
+  readonly pinned?: ComparisonPanelParams;
+};
+
+export function ComparisonPanel(props: PluginWorkspacePanelProps<ComparisonPanelParams>) {
+  return <ReviewPanel {...props} pinned={props.params} />;
+}
+
+export function ReviewPanel(props: ReviewPanelProps) {
   const directory = useWorkspace(props.workspaceId, (workspace) => workspace.directory);
   if (props.layout.platform !== "web")
     return <Text>Review is available in Paseo on desktop and web.</Text>;
@@ -62,7 +83,8 @@ function Review({
   workspaceId,
   tab,
   directory,
-}: PluginWorkspacePanelProps & {
+  pinned,
+}: ReviewPanelProps & {
   readonly directory: string | null;
 }) {
   const [tabState, setState] = useTabState(tab, stateSchema, {
@@ -77,22 +99,40 @@ function Review({
     historyLimit,
   });
   const queryClient = useQueryClient();
+  const workspaceLayout = useWorkspaceLayout(workspaceId);
+  const toast = useToast();
   const listRepositories = useRpc(repositoriesRpc);
   const open = useRpc(reviewOpenRpc);
   const repositories = useQuery({
     queryKey: ["jj-repositories", host.id, workspaceId, directory],
     queryFn: () => listRepositories({ workspaceId }),
-    enabled: directory !== null,
+    enabled: !pinned && directory !== null,
     refetchInterval: 10_000,
     retry: false,
   });
-  const repository = repositories.data?.some((entry) => entry.id === tabState.repository)
+  const selectedRepository = repositories.data?.some((entry) => entry.id === tabState.repository)
     ? tabState.repository
     : ".";
   const state =
-    repository === tabState.repository
+    pinned || selectedRepository === tabState.repository
       ? tabState
-      : { ...tabState, repository, target: branchReview, path: null, historyLimit };
+      : {
+          ...tabState,
+          repository: selectedRepository,
+          target: branchReview,
+          path: null,
+          historyLimit,
+        };
+  const repository = pinned?.repository ?? state.repository;
+  const target: ReviewTarget = pinned
+    ? {
+        kind: "pinned-selection",
+        operation: pinned.operation,
+        oldest: pinned.oldest,
+        newest: pinned.newest,
+      }
+    : state.target;
+  const hasRepositories = repositories.isSuccess && repositories.data.length > 0;
   const comparison = useQuery({
     queryKey: [
       "jj-review-v4",
@@ -100,18 +140,23 @@ function Review({
       workspaceId,
       directory,
       repository,
-      state.target,
+      target,
       state.generation,
     ],
-    queryFn: () => open({ workspaceId, repository, target: state.target }),
-    enabled: repositories.isSuccess && repositories.data.length > 0,
+    queryFn: () => open({ workspaceId, repository, target }),
+    enabled: pinned ? directory !== null : hasRepositories,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
     refetchOnMount: false,
     retry: false,
   });
   const data = comparison.data;
-  const comparisonLabel = data?.snapshot.label ?? reviewTargetLabel(state.target);
+  const comparisonLabel = data?.snapshot.label ?? reviewTargetLabel(target);
+  const { setTitle } = tab;
+  useEffect(() => {
+    if (pinned)
+      setTitle(repository === "." ? comparisonLabel : `${repository} · ${comparisonLabel}`);
+  }, [pinned, setTitle, repository, comparisonLabel]);
   const file = data?.files.find((entry) => entry.path === state.path) ?? data?.files[0];
   const { colors } = theme;
   const variables = {
@@ -129,77 +174,97 @@ function Review({
   const select = (target: ReviewTarget) => {
     setState({ ...state, target, path: null, generation: state.generation + 1 });
   };
+  const snapshot = data?.snapshot;
+  const openComparison = () => {
+    if (snapshot?.comparison.kind !== "revisions") return;
+    const { revisions } = snapshot.comparison;
+    try {
+      workspaceLayout.open({
+        panelId: comparisonPanelId,
+        params: {
+          repository,
+          operation: snapshot.operation,
+          oldest: revisions[revisions.length - 1],
+          newest: revisions[0],
+        },
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not open the comparison.");
+    }
+  };
   const refresh = () => {
     void repositories.refetch();
     void queryClient.invalidateQueries({ queryKey: ["jj-history", host.id, workspaceId] });
     void queryClient.invalidateQueries({ queryKey: ["jj-bookmarks", host.id, workspaceId] });
-    if (repositories.isSuccess && repositories.data.length > 0) void comparison.refetch();
+    if (hasRepositories) void comparison.refetch();
   };
   return (
     <div className="paseo-jj-review" style={variables}>
       <style>{reviewCss}</style>
       <div className="review-layout">
-        <ResizableColumn
-          className="review-changes"
-          label="changes column"
-          width={state.changesWidth}
-          minWidth={minChangesWidth}
-          minRemainingWidth={
-            data && data.files.length > 0
-              ? minFilesWidth + columnDividerWidth + minDiffWidth
-              : minDiffWidth
-          }
-          onResize={(changesWidth) => setState({ ...state, changesWidth })}
-        >
-          <ChangeList
-            key={repository}
-            theme={theme}
-            hostId={host.id}
-            workspaceId={workspaceId}
-            directory={directory}
-            repository={repository}
-            enabled={repositories.isSuccess && repositories.data.length > 0}
-            target={state.target}
-            snapshot={data?.snapshot}
-            limit={state.historyLimit}
-            onLimit={(historyLimit) => setState({ ...state, historyLimit })}
-            onSelect={select}
-            headerControls={
-              <div className="review-history-controls">
-                {repositories.data && repositories.data.length > 1 ? (
-                  <select
-                    className="review-repository-picker"
-                    title={repositories.data.find((entry) => entry.id === repository)?.label}
-                    aria-label="Review repository"
-                    value={repository}
-                    onChange={(event) =>
-                      setState({
-                        ...state,
-                        repository: event.target.value,
-                        path: null,
-                        target: branchReview,
-                        historyLimit,
-                        generation: state.generation + 1,
-                      })
-                    }
-                  >
-                    {repositories.data.map((entry) => (
-                      <option key={entry.id} value={entry.id}>
-                        {entry.label}
-                      </option>
-                    ))}
-                  </select>
-                ) : null}
-                <IconButton
-                  icon="RotateCw"
-                  label="Refresh changes and diff"
-                  onClick={refresh}
-                  busy={comparison.isFetching || repositories.isFetching}
-                />
-              </div>
+        {pinned ? null : (
+          <ResizableColumn
+            className="review-changes"
+            label="changes column"
+            width={state.changesWidth}
+            minWidth={minChangesWidth}
+            minRemainingWidth={
+              data && data.files.length > 0
+                ? minFilesWidth + columnDividerWidth + minDiffWidth
+                : minDiffWidth
             }
-          />
-        </ResizableColumn>
+            onResize={(changesWidth) => setState({ ...state, changesWidth })}
+          >
+            <ChangeList
+              key={repository}
+              theme={theme}
+              hostId={host.id}
+              workspaceId={workspaceId}
+              directory={directory}
+              repository={repository}
+              enabled={hasRepositories}
+              target={state.target}
+              snapshot={data?.snapshot}
+              limit={state.historyLimit}
+              onLimit={(historyLimit) => setState({ ...state, historyLimit })}
+              onSelect={select}
+              headerControls={
+                <div className="review-history-controls">
+                  {repositories.data && repositories.data.length > 1 ? (
+                    <select
+                      className="review-repository-picker"
+                      title={repositories.data.find((entry) => entry.id === repository)?.label}
+                      aria-label="Review repository"
+                      value={repository}
+                      onChange={(event) =>
+                        setState({
+                          ...state,
+                          repository: event.target.value,
+                          path: null,
+                          target: branchReview,
+                          historyLimit,
+                          generation: state.generation + 1,
+                        })
+                      }
+                    >
+                      {repositories.data.map((entry) => (
+                        <option key={entry.id} value={entry.id}>
+                          {entry.label}
+                        </option>
+                      ))}
+                    </select>
+                  ) : null}
+                  <IconButton
+                    icon="RotateCw"
+                    label="Refresh changes and diff"
+                    onClick={refresh}
+                    busy={comparison.isFetching || repositories.isFetching}
+                  />
+                </div>
+              }
+            />
+          </ResizableColumn>
+        )}
         <div className="review-body">
           {data && data.files.length > 0 ? (
             <ResizableColumn
@@ -215,7 +280,7 @@ function Review({
                 files={data.files}
                 layout={state.filesLayout}
                 selectedPath={file?.path ?? null}
-                onSelect={(path) => setState({ ...state, repository, path })}
+                onSelect={(path) => setState({ ...state, path })}
                 onToggleLayout={() =>
                   setState({
                     ...state,
@@ -226,21 +291,30 @@ function Review({
             </ResizableColumn>
           ) : null}
           <div className="review-document">
-            {data?.snapshot.change ? (
-              <ChangeDescription change={data.snapshot.change} />
-            ) : (
-              <div className="review-comparison-caption" title={comparisonLabel}>
-                {comparisonLabel}
-              </div>
-            )}
-            {repositories.error || comparison.error ? (
+            <div className="review-comparison-header">
+              {data?.snapshot.change ? (
+                <ChangeDescription change={data.snapshot.change} />
+              ) : (
+                <div className="review-comparison-caption" title={comparisonLabel}>
+                  {comparisonLabel}
+                </div>
+              )}
+              {target.kind === "selection" && snapshot?.comparison.kind === "revisions" ? (
+                <IconButton
+                  icon="ExternalLink"
+                  label="Open comparison in new tab"
+                  onClick={openComparison}
+                />
+              ) : null}
+            </div>
+            {(!pinned && repositories.error) || comparison.error ? (
               <div role="alert" className="review-refresh-error review-error">
-                {(repositories.error ?? comparison.error)?.message}
+                {(comparison.error ?? repositories.error)?.message}
               </div>
             ) : null}
-            {repositories.isSuccess && repositories.data.length === 0 ? (
+            {!pinned && repositories.isSuccess && repositories.data.length === 0 ? (
               <div className="review-message">Open a jj workspace to review its changes.</div>
-            ) : !data && !repositories.error && !comparison.error ? (
+            ) : !data && (pinned || !repositories.error) && !comparison.error ? (
               <div className="review-message">Loading review…</div>
             ) : null}
             {data && data.files.length === 0 ? (

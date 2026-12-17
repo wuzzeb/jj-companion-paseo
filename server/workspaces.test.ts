@@ -361,6 +361,61 @@ test("creates a non-colocated workspace from the selected jj bookmark", async (t
   );
 });
 
+test("offers a remote bookmark only when it is absent locally or points elsewhere", async (t) => {
+  const { directory, repo, workspacesRoot } = await repository(t, false);
+  const remote = join(directory, "remote.git");
+  await execFileAsync("git", ["init", "--bare", "--initial-branch=main", remote], {
+    cwd: directory,
+  });
+  await jj(repo, "git", "remote", "add", "origin", remote);
+  await jj(repo, "bookmark", "create", "main", "-r", "@-");
+  await jj(repo, "git", "push", "--bookmark", "main", "--remote", "origin");
+  const workspaceOptions = options(repo, workspacesRoot, "non_git");
+
+  // A remote bookmark at the same commit as the local one adds nothing.
+  assert.deepEqual(await jjWorkspaceOptions("project", workspaceOptions.listProjects), {
+    kind: "non-colocated",
+    bookmarks: [{ name: "main", remote: null }],
+  });
+
+  // Moving the local bookmark away from its pushed position keeps both options.
+  await jj(repo, "new", "-m", "diverged");
+  await jj(repo, "bookmark", "move", "--to", "@", "main");
+  assert.deepEqual(await jjWorkspaceOptions("project", workspaceOptions.listProjects), {
+    kind: "non-colocated",
+    bookmarks: [
+      { name: "main", remote: null },
+      { name: "main", remote: "origin" },
+    ],
+  });
+
+  // A bookmark that only exists on the remote stays available.
+  const clone = join(directory, "clone");
+  await execFileAsync("git", ["clone", remote, clone], { cwd: directory });
+  await execFileAsync("git", ["checkout", "-b", "dependabot"], { cwd: clone });
+  const commit = [
+    "-c",
+    "commit.gpgsign=false",
+    "-c",
+    "user.name=Bot",
+    "-c",
+    "user.email=bot@example.invalid",
+  ];
+  await execFileAsync("git", [...commit, "commit", "--allow-empty", "-m", "bot"], {
+    cwd: clone,
+  });
+  await execFileAsync("git", ["push", "--set-upstream", "origin", "dependabot"], { cwd: clone });
+  await jj(repo, "git", "fetch", "--remote", "origin");
+  assert.deepEqual(await jjWorkspaceOptions("project", workspaceOptions.listProjects), {
+    kind: "non-colocated",
+    bookmarks: [
+      { name: "dependabot", remote: "origin" },
+      { name: "main", remote: null },
+      { name: "main", remote: "origin" },
+    ],
+  });
+});
+
 test("New worktree creates a registered jj workspace from the source parents and uses its name as the title", async (t) => {
   const { repo, workspacesRoot } = await repository(t);
   const request: PluginHookRequests["workspace.create.before"] = {

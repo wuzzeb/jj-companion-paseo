@@ -92,11 +92,22 @@ export async function jjWorkspaceOptions(projectId: string, listProjects: ListPr
   const root = directory && (await findJjRoot(directory));
   if (!root || (await hasGitCheckout(root))) return null;
 
-  const bookmarks = await listBookmarks(root);
+  const bookmarks = await listBookmarks(root).then((entries) =>
+    entries.filter((bookmark) => !bookmark.conflict && bookmark.targets.length === 1),
+  );
+  const localTargets = new Map<string, string>(
+    bookmarks
+      .filter((bookmark) => bookmark.remote === null)
+      .map(({ name, targets }) => [name, targets[0]]),
+  );
   return {
     kind: "non-colocated" as const,
+    // A remote bookmark at the same commit as a local one adds nothing; keep only
+    // remotes that are absent locally or have moved elsewhere.
     bookmarks: bookmarks
-      .filter((bookmark) => !bookmark.conflict && bookmark.targets.length === 1)
+      .filter(
+        ({ name, remote, targets }) => remote === null || localTargets.get(name) !== targets[0],
+      )
       .map(({ name, remote }) => ({ name, remote })),
   };
 }

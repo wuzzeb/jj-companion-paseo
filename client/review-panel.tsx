@@ -61,6 +61,12 @@ type ReviewPanelProps = PluginWorkspacePanelProps & {
 };
 
 export function ComparisonPanel(props: PluginWorkspacePanelProps<ComparisonPanelParams>) {
+  const { repository, oldest, newest } = props.params;
+  const { setTitle } = props.tab;
+  const commits =
+    oldest === newest ? newest.slice(0, 8) : `${oldest.slice(0, 6)} → ${newest.slice(0, 6)}`;
+  const title = repository === "." ? commits : `${commits} · ${repository}`;
+  useEffect(() => setTitle(title), [setTitle, title]);
   return <ReviewPanel {...props} pinned={props.params} />;
 }
 
@@ -152,11 +158,6 @@ function Review({
   });
   const data = comparison.data;
   const comparisonLabel = data?.snapshot.label ?? reviewTargetLabel(target);
-  const { setTitle } = tab;
-  useEffect(() => {
-    if (pinned)
-      setTitle(repository === "." ? comparisonLabel : `${repository} · ${comparisonLabel}`);
-  }, [pinned, setTitle, repository, comparisonLabel]);
   const file = data?.files.find((entry) => entry.path === state.path) ?? data?.files[0];
   const { colors } = theme;
   const variables = {

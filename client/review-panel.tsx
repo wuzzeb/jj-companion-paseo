@@ -1,4 +1,4 @@
-import { useEffect, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Text } from "react-native";
 import {
@@ -65,7 +65,6 @@ function Review({
 }: PluginWorkspacePanelProps & {
   readonly directory: string | null;
 }) {
-  const { setTitle } = tab;
   const [tabState, setState] = useTabState(tab, stateSchema, {
     repository: ".",
     path: null,
@@ -112,11 +111,6 @@ function Review({
     retry: false,
   });
   const data = comparison.data;
-  useEffect(() => {
-    // The server refines the label for single changes and linear ranges; branch comparisons
-    // keep the panel's static title.
-    setTitle(data?.snapshot.comparison.kind === "revisions" ? data.snapshot.label : null);
-  }, [setTitle, data]);
   const comparisonLabel = data?.snapshot.label ?? reviewTargetLabel(state.target);
   const file = data?.files.find((entry) => entry.path === state.path) ?? data?.files[0];
   const { colors } = theme;

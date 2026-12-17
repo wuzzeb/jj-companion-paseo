@@ -27,8 +27,7 @@ comparison appears above the diff; a single change shows its description and met
 
 Press **Ctrl+Shift+9** (**Cmd+Shift+9** on macOS) to open review from a workspace. While the review
 pane is focused, **j** and **k** move the selected change and **n** and **p** move the selected
-file. The review tab title shows the change or range under review. These shortcuts are configurable
-in Settings → Shortcuts.
+file. These shortcuts are configurable in Settings → Shortcuts.
 
 Branch comparisons use jj's `trunk()` alias, so the default branch does not need to be named `main`.
 For a repository with a custom trunk, configure the alias in jj, for example:

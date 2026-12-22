@@ -41,7 +41,7 @@
     "@getpaseo/highlight": "0.21.5",
     "@getpaseo/plugin": "0.21.5",
     "@getpaseo/protocol": "0.21.5",
-    "@tanstack/react-query": "^5.108.7",
+    "@tanstack/react-query": "^5.108.9",
     "@types/node": "^26.6.12",
     "@types/react": "~19.3.4",
     "oxfmt": "^0.83.0",
@@ -49,7 +49,7 @@
     "react": "19.3.1",
     "react-native": "0.89.1",
     "tsx": "^4.23.16",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "zod": "^4.6.7"
   },
   "engines": {

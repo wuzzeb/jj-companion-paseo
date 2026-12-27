@@ -20,6 +20,7 @@ import type { PluginHookRequests, PluginHookContext } from "@getpaseo/plugin/ser
 import { nonColocatedWorkspaceKey } from "../shared/workspaces.js";
 import {
   archiveWorkspace,
+  checkWorkspaceArchive,
   configureCodexAgent,
   createWorkspace,
   jjWorkspaceOptions,
@@ -561,6 +562,18 @@ test("honors an already canceled hook without creating a workspace", async (t) =
   await assert.rejects(readdir(workspacesRoot), { code: "ENOENT" });
 });
 
+test("leaves standalone workspace creation to Paseo without resolving a project", async () => {
+  const request: PluginHookRequests["workspace.create.before"] = {
+    source: { kind: "managed_directory" },
+  };
+  const result = await createWorkspace({
+    request,
+    signal: new AbortController().signal,
+    listProjects: async () => assert.fail("unexpected project lookup"),
+  });
+  assert.equal(result, request);
+});
+
 function archiveOptions(cwd: string, workspacesRoot: string) {
   return {
     signal: new AbortController().signal,
@@ -590,6 +603,41 @@ async function managedWorkspace(t: TestContext, colocated = true) {
   if (result.source.kind !== "directory") throw new Error("Expected directory source");
   return { ...paths, destination: result.source.path };
 }
+
+test("archive preview warns only for the last active user of a managed directory", async (t) => {
+  const { destination, repo, workspacesRoot } = await managedWorkspace(t, false);
+  const base = archiveOptions(destination, workspacesRoot);
+  const workspace = { ...base.workspace, archivedAt: null, projectId: null };
+  const current = { id: workspace.id, workspaceDirectory: destination };
+  const preview = {
+    ...base,
+    workspace,
+    listWorkspaces: async () => ({
+      entries: [current],
+      pageInfo: { hasMore: false, nextCursor: null, prevCursor: null },
+    }),
+  };
+  const { warnings } = await checkWorkspaceArchive(preview);
+  assert.equal(warnings.length, 1);
+  assert.equal(warnings[0].code, "jj-workspace-removal");
+  assert.ok(warnings[0].message.includes(destination));
+  assert.match(warnings[0].message, /ignored files/);
+  assert.equal(await readFile(join(destination, "base.txt"), "utf8"), "committed\n");
+
+  const shared = await checkWorkspaceArchive({
+    ...preview,
+    listWorkspaces: async () => ({
+      entries: [current, { id: "other", workspaceDirectory: join(destination, "package") }],
+      pageInfo: { hasMore: false, nextCursor: null, prevCursor: null },
+    }),
+  });
+  assert.deepEqual(shared.warnings, []);
+  const unmanaged = await checkWorkspaceArchive({
+    ...preview,
+    workspace: { ...workspace, cwd: repo },
+  });
+  assert.deepEqual(unmanaged.warnings, []);
+});
 
 function nodeCommand(script: string): string {
   if (process.platform === "win32") {
@@ -662,7 +710,7 @@ for (const colocated of [true, false]) {
     await archiveWorkspace({
       ...archiveOptions(destination, workspacesRoot),
       listWorkspaces: async () => ({
-        entries: [{ workspaceDirectory: join(destination, "package") }],
+        entries: [{ id: "sibling", workspaceDirectory: join(destination, "package") }],
         pageInfo: { hasMore: false, nextCursor: null, prevCursor: null },
       }),
     });

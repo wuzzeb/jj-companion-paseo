@@ -4,6 +4,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { z } from "zod";
 import type {
   PluginHookRequests,
+  PluginArchiveWarning,
   PluginHookContext,
   PluginHookWorkspace,
 } from "@getpaseo/plugin/server";
@@ -36,7 +37,7 @@ type ListWorkspaces = PluginHookContext["paseo"]["workspaces"]["list"];
 type WorkspaceListResult = Awaited<ReturnType<ListWorkspaces>>;
 type WorkspacePage = Pick<WorkspaceListResult, "pageInfo"> & {
   readonly entries: ReadonlyArray<
-    Pick<WorkspaceListResult["entries"][number], "workspaceDirectory">
+    Pick<WorkspaceListResult["entries"][number], "id" | "workspaceDirectory">
   >;
 };
 type WorkspaceListOptions = NonNullable<Parameters<ListWorkspaces>[0]>;
@@ -330,6 +331,8 @@ export async function createWorkspace({
 }: CreateWorkspaceOptions): Promise<WorkspaceRequest> {
   signal.throwIfAborted();
   const source = request.source;
+  if (source.kind === "managed_directory") return request;
+  const { projectId } = source;
   const { [nonColocatedWorkspaceKey]: selection, ...metadata } = request.metadata ?? {};
   if (selection === "default") {
     throw new Error(
@@ -341,9 +344,9 @@ export async function createWorkspace({
 
   const sourcePath = source.kind === "directory" ? source.path : source.cwd;
   async function requireSourceProject() {
-    if (!source.projectId) return undefined;
-    const project = await getProject(source.projectId, listProjects);
-    if (!project) throw new Error(`Unknown Paseo project: ${source.projectId}`);
+    if (!projectId) return undefined;
+    const project = await getProject(projectId, listProjects);
+    if (!project) throw new Error(`Unknown Paseo project: ${projectId}`);
     return project;
   }
   let project = sourcePath ? undefined : await requireSourceProject();
@@ -475,7 +478,7 @@ export async function createWorkspace({
     source: {
       kind: "directory",
       path: join(directory, relative(jjRoot, cwd)),
-      ...(source.projectId ? { projectId: source.projectId } : {}),
+      ...(projectId ? { projectId } : {}),
     },
   };
 }
@@ -485,14 +488,16 @@ function contains(directory: string, path: string): boolean {
   return child === "" || (child !== ".." && !child.startsWith(`..${sep}`) && !isAbsolute(child));
 }
 
-async function archiveWorkspaceDirectory({
-  workspace,
-  signal,
-  listWorkspaces,
-  workspacesRoot = defaultWorkspacesRoot(),
-}: ArchiveWorkspaceOptions): Promise<void> {
+async function workspaceToRemove(
+  {
+    workspace,
+    signal,
+    listWorkspaces,
+    workspacesRoot = defaultWorkspacesRoot(),
+  }: ArchiveWorkspaceOptions,
+  phase: "preview" | "cleanup",
+) {
   signal.throwIfAborted();
-  if (!workspace.archivedAt) return;
   const cwd = await resolveWorkspacePath(workspace.cwd);
   const jjRoot = await findJjRoot(cwd);
   if (!jjRoot) return;
@@ -531,6 +536,8 @@ async function archiveWorkspaceDirectory({
       page: { limit: 200, ...(cursor ? { cursor } : {}) },
     });
     for (const entry of page.entries) {
+      // During cleanup even this same ID could have been restored.
+      if (phase === "preview" && entry.id === workspace.id) continue;
       const path = await resolveWorkspacePath(entry.workspaceDirectory);
       if (contains(directory, path)) return;
     }
@@ -552,6 +559,30 @@ async function archiveWorkspaceDirectory({
   if ((await realpath(registeredRoot)) !== directory) {
     throw new Error(`jj workspace ${ownership.name} points elsewhere; skipping cleanup.`);
   }
+  return { directory, ownership };
+}
+
+export async function checkWorkspaceArchive(
+  options: ArchiveWorkspaceOptions,
+): Promise<{ warnings: PluginArchiveWarning[] }> {
+  const target = await workspaceToRemove(options, "preview");
+  if (!target) return { warnings: [] };
+  return {
+    warnings: [
+      {
+        code: "jj-workspace-removal",
+        message: `Archiving will remove the jj workspace at ${target.directory}, including ignored files. Restoring in Paseo cannot recover those files.`,
+      },
+    ],
+  };
+}
+
+async function archiveWorkspaceDirectory(options: ArchiveWorkspaceOptions): Promise<void> {
+  if (!options.workspace.archivedAt) return;
+  const target = await workspaceToRemove(options, "cleanup");
+  if (!target) return;
+  const { directory, ownership } = target;
+  const { signal } = options;
   await runWorktreeLifecycle({
     phase: "teardown",
     directory,

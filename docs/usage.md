@@ -223,6 +223,10 @@ The remaining commands are skipped. Teardown runs only after ownership and activ
 pass, immediately before `jj workspace remove`. If teardown fails, removal stops and the workspace
 is retained. Teardown commands should tolerate retries after a partial failure.
 
+Paseo shows a confirmation warning before archiving the last active workspace using a managed
+jj directory. Back up ignored files before confirming. Forced archives skip this preview.
+Cleanup checks ownership and active workspaces again after archive.
+
 Archiving runs `jj workspace remove` after checking that no other active Paseo workspace uses the
 directory, including subdirectories and background workspaces. jj snapshots the working-copy state,
 removes the workspace and its Git worktree registration, and deletes the directory. Ignored files
@@ -230,6 +234,9 @@ are deleted too; jj does not preserve them in that snapshot. Ownership is record
 `.jj/paseo-jj-companion.json`, outside the tracked files. Markers created before the rename,
 `.jj/paseo-jj-workspace-plugin.json`, are still recognized. Unmarked workspaces and directories
 outside the managed root are retained.
+
+Standalone workspaces without a project are created by Paseo. The jj workspace picker stays
+hidden until you select a project.
 
 Background creation uses the same isolation behavior: directory sources stay Local, and worktree
 sources create jj workspaces. Background status and caller context are preserved. Cleanup explicitly

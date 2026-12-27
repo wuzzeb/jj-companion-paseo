@@ -5,6 +5,7 @@ import { repositoriesRpc } from "./shared/repositories.js";
 import { listRepositories } from "./server/repository.js";
 import {
   archiveWorkspace,
+  checkWorkspaceArchive,
   configureCodexAgent,
   createWorkspace,
   jjWorkspaceOptions,
@@ -45,6 +46,13 @@ export default function contribute(server: PluginServerContext) {
       request,
       signal: context.signal,
       listProjects: context.paseo.projects.list,
+    }),
+  );
+  server.addHook("workspace.archive.before", ({ workspace }, context) =>
+    checkWorkspaceArchive({
+      workspace,
+      signal: context.signal,
+      listWorkspaces: context.paseo.workspaces.list,
     }),
   );
   server.addHook("workspace.archive.after", ({ workspace }, context) =>

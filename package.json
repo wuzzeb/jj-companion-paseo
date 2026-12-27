@@ -18,6 +18,7 @@
     "client/",
     "shared/",
     "!**/*.test.ts",
+    "!**/*.fixture.ts",
     "install-lock.yaml",
     "pnpm-workspace.yaml",
     "tsconfig.json",

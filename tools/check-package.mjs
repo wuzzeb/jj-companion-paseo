@@ -29,7 +29,9 @@ for (const file of [
 assert(
   ![...files].some(
     (file) =>
-      /(?:^|\/)(?:node_modules|\.github|\.codex|tools)\//.test(file) || file.endsWith(".test.ts"),
+      /(?:^|\/)(?:node_modules|\.github|\.codex|tools)\//.test(file) ||
+      file.endsWith(".test.ts") ||
+      file.endsWith(".fixture.ts"),
   ),
   "Package contains development-only files",
 );

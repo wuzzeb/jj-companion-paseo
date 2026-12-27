@@ -329,5 +329,5 @@ The ignored `paseo/`, `jayjay/`, and `jjui/` directories are reference checkouts
 research, not plugin dependencies. Local Codex sandbox preferences belong in your own configuration;
 `.codex/config.toml` is ignored. The plugin's Codex hook remains part of the shipped code.
 
-Deferred upstream requests for file-tab navigation, typography settings, and native diff rendering
-are tracked in [Paseo API improvements](paseo-api-wishlist.md).
+See the [Paseo API wishlist](paseo-api-wishlist.md) for open requests and available features we
+may adopt.
